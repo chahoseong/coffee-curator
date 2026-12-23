@@ -145,3 +145,68 @@ sequenceDiagram
 ```
 
 각 단계의 결과를 저장하므로 이전 단계의 결과를 사용해 특정 단계만 다시 실행할 수 있다. 예를 들어 임베딩 모델을 변경하면 PostgreSQL에 저장된 상품 정보와 출처를 사용해 **Index** 단계만 다시 실행한다.
+
+## 8. Crosscutting Concepts
+
+### 8.1 Domain Model
+
+```mermaid
+classDiagram
+    direction TB
+
+    class Roastery {
+        <<Entity>>
+        name
+    }
+    class CoffeeProduct {
+        <<Entity>>
+        name
+    }
+    class CoffeeComponent {
+        <<Value Object>>
+        origin
+        varieties
+        processingMethod
+        ratio
+    }
+    class SensoryProfile {
+        <<Value Object>>
+        cupNotes
+        acidity
+        body
+        fermentation
+    }
+    class RoastingProfile {
+        <<Value Object>>
+        roastLevel
+        agtronNumber
+    }
+    class Curation {
+        <<Value Object>>
+        headline
+        description
+        story
+    }
+
+    Roastery "1" --> "0..*" CoffeeProduct : 생산
+    CoffeeProduct "1" *-- "0..*" CoffeeComponent
+    CoffeeProduct "1" *-- "0..1" SensoryProfile
+    CoffeeProduct "1" *-- "0..1" RoastingProfile
+    CoffeeProduct "1" *-- "0..1" Curation
+```
+
+**구성 원료(CoffeeComponent)**<br>
+싱글 오리진과 블렌드 모두 구성 원료별로 산지, 품종, 가공 방식을 묶어 기록한다. 배합 비율이 공개된 경우에는 해당 원료에 함께 기록한다. 이렇게 하면 블렌드에서 한 원료의 가공 방식을 다른 원료의 산지와 잘못 연결하는 일을 피할 수 있다.
+
+**관능 특성(SensoryProfile)**<br>
+관능 특성은 완성된 원두 상품을 기준으로 기록한다. 컵노트는 상품 자료의 표현을 그대로 유지한 텍스트 목록으로, 산미와 바디감, 발효도는 수치로 기록한다.
+
+**로스팅 정보(RoastingProfile)**<br>
+로스팅 단계는 로스터리가 상품에 표기한 값을 사용한다. 원두의 색도를 나타내는 아그트론 넘버는 상품 자료에 명시된 경우에만 별도로 기록한다.
+
+**큐레이션 정보(Curation)**<br>
+언스페셜티가 제공하는 상품별 설명과 선정 배경을 Coffee Curator의 추천 판단과 구분한다. 각 항목은 원문의 표현과 문단 순서를 유지하고, 상품 자료에 없는 항목은 생략한다.
+
+- `headline` — 원두 상품의 핵심 특징을 요약한 소개 문구
+- `description` — 원두 상품의 특징과 향미에 대한 설명
+- `story` — 원두의 선정 이유, 생산 배경 및 생산자에 관한 이야기
