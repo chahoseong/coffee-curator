@@ -95,3 +95,53 @@ Langfuse로 질문별 검색 결과와 생성 답변을 추적하고 실험 결�
 
 **아키텍처 구조**<br>
 로컬 배포와 운영을 단순화하기 위해 모듈형 모놀리스를 채택한다. 하나의 애플리케이션 안에서 데이터 구축, 추천, 평가를 별도 모듈로 나눈다. 검색 엔진이나 모델을 교체해 실험할 수 있도록 해당 연동에 헥사고날 아키텍처의 포트와 어댑터를 적용한다.
+
+## 6. Runtime View
+
+### 6.1 Ingestion
+
+개발자가 CLI에서 Ingestion을 실행하면 Coffee Curator는 언스페셜티의 상품 자료를 수집하고 원두 검색에 사용할 인덱스를 구축한다.
+
+```mermaid
+sequenceDiagram
+    actor Dev as 프로젝트 개발자
+    participant I as Ingestion
+    participant U as 언스페셜티
+    participant F as 파일 시스템
+    participant P as PostgreSQL
+    participant H as Open AI Service Hub
+    participant W as Weaviate
+
+    Dev->>I: 전체 실행 요청
+
+    rect rgba(70, 135, 190, 0.10)
+        Note over I,F: Collect
+        I->>U: 상품 카탈로그 요청
+        U-->>I: 상품 카탈로그
+        I->>U: 전체 카테고리의<br/>상세 자료 요청
+        U-->>I: 카테고리별 상세 자료
+        I->>F: 카탈로그와 상세 자료를 원본 스냅샷으로 저장
+    end
+
+    rect rgba(30, 155, 125, 0.10)
+        Note over I,P: Transform
+        I->>F: 원본 스냅샷 조회
+        F-->>I: 원본 상품 자료
+        I->>I: 원두 선별 및 데이터 정제
+        I->>P: 정제한 상품 정보와 출처 저장
+    end
+
+    rect rgba(215, 155, 55, 0.10)
+        Note over I,W: Index
+        I->>P: 상품 정보와 출처 조회
+        P-->>I: 정제한 상품 정보와 출처
+        I->>I: 검색 문서 구성
+        I->>H: 검색 문서의 임베딩 요청
+        H-->>I: 임베딩 벡터
+        I->>W: 검색 문서와 임베딩 벡터 저장
+    end
+
+    I-->>Dev: 실행 결과
+```
+
+각 단계의 결과를 저장하므로 이전 단계의 결과를 사용해 특정 단계만 다시 실행할 수 있다. 예를 들어 임베딩 모델을 변경하면 PostgreSQL에 저장된 상품 정보와 출처를 사용해 **Index** 단계만 다시 실행한다.
