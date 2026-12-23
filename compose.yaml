@@ -1,0 +1,8 @@
+services:
+  structurizr:
+    image: structurizr/structurizr:2026.09.19-noble
+    command: [local]
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./docs/diagrams:/usr/local/structurizr
