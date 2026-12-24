@@ -3,9 +3,9 @@
   "description" : "원두 추천과 품질 평가를 위한 시스템",
   "documentation" : { },
   "id" : 1,
-  "lastModifiedAgent" : "structurizr/diagrams/8c72d781-ed06-416f-87cd-eac2a15c17d5",
-  "lastModifiedDate" : "2026-12-23T07:07:28Z",
-  "lastModifiedUser" : "901701712",
+  "lastModifiedAgent" : "structurizr/diagrams/890bc50a-eab3-4334-ba5b-f9c4805e7d66",
+  "lastModifiedDate" : "2026-12-24T01:46:02Z",
+  "lastModifiedUser" : "842098677",
   "model" : {
     "deploymentNodes" : [ {
       "environment" : "Local",
@@ -140,6 +140,13 @@
         "id" : "10",
         "sourceId" : "1",
         "tags" : "Relationship,Purchase"
+      }, {
+        "description" : "원두 추천을 요청한다.",
+        "destinationId" : "28",
+        "id" : "35",
+        "sourceId" : "1",
+        "tags" : "Relationship",
+        "technology" : "웹 브라우저"
       } ],
       "tags" : "Element,Person"
     }, {
@@ -155,10 +162,167 @@
         "id" : "7",
         "sourceId" : "2",
         "tags" : "Relationship"
+      }, {
+        "description" : "데이터 구축과 평가를 실행한다.",
+        "destinationId" : "30",
+        "id" : "36",
+        "sourceId" : "2",
+        "tags" : "Relationship",
+        "technology" : "로컬 터미널"
       } ],
       "tags" : "Element,Person"
     } ],
     "softwareSystems" : [ {
+      "containers" : [ {
+        "description" : "사용자의 질문을 받고 원두 후보와 추천 근거를 표시한다.",
+        "documentation" : { },
+        "id" : "28",
+        "name" : "Web UI",
+        "properties" : {
+          "structurizr.dsl.identifier" : "webUI"
+        },
+        "relationships" : [ {
+          "description" : "원두 추천을 요청한다.",
+          "destinationId" : "29",
+          "id" : "37",
+          "sourceId" : "28",
+          "tags" : "Relationship",
+          "technology" : "JSON over HTTP"
+        } ],
+        "tags" : "Element,Container,Web UI"
+      }, {
+        "description" : "원두를 검색하고 출처를 포함한 추천 답변을 제공한다.",
+        "documentation" : { },
+        "id" : "29",
+        "name" : "Backend API",
+        "properties" : {
+          "structurizr.dsl.identifier" : "backend"
+        },
+        "relationships" : [ {
+          "description" : "상품과 출처를 조회한다.",
+          "destinationId" : "32",
+          "id" : "38",
+          "sourceId" : "29",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        }, {
+          "description" : "원두 후보를 검색한다.",
+          "destinationId" : "33",
+          "id" : "39",
+          "sourceId" : "29",
+          "tags" : "Relationship",
+          "technology" : "Weaviate API"
+        }, {
+          "description" : "추천 과정을 기록한다.",
+          "destinationId" : "34",
+          "id" : "40",
+          "sourceId" : "29",
+          "tags" : "Relationship",
+          "technology" : "Langfuse API"
+        }, {
+          "description" : "질문 임베딩과 답변 생성을 요청한다.",
+          "destinationId" : "11",
+          "id" : "41",
+          "sourceId" : "29",
+          "tags" : "Relationship",
+          "technology" : "JSON over HTTPS"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Python, FastAPI"
+      }, {
+        "description" : "원두 데이터를 구축하고 추천 품질을 평가한다.",
+        "documentation" : { },
+        "id" : "30",
+        "name" : "CLI Application",
+        "properties" : {
+          "structurizr.dsl.identifier" : "cli"
+        },
+        "relationships" : [ {
+          "description" : "상품 자료를 수집한다.",
+          "destinationId" : "4",
+          "id" : "42",
+          "sourceId" : "30",
+          "tags" : "Relationship",
+          "technology" : "JSON over HTTPS"
+        }, {
+          "description" : "원본을 저장하고 조회한다.",
+          "destinationId" : "31",
+          "id" : "43",
+          "sourceId" : "30",
+          "tags" : "Relationship",
+          "technology" : "File I/O"
+        }, {
+          "description" : "상품과 출처를 저장하고 조회한다.",
+          "destinationId" : "32",
+          "id" : "44",
+          "sourceId" : "30",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        }, {
+          "description" : "인덱스를 구축하고 평가 시 검색한다.",
+          "destinationId" : "33",
+          "id" : "45",
+          "sourceId" : "30",
+          "tags" : "Relationship",
+          "technology" : "Weaviate API"
+        }, {
+          "description" : "평가 데이터셋과 실험 결과를 관리한다.",
+          "destinationId" : "34",
+          "id" : "46",
+          "sourceId" : "30",
+          "tags" : "Relationship",
+          "technology" : "Langfuse API"
+        }, {
+          "description" : "임베딩과 평가 대상 답변 생성을 요청한다.",
+          "destinationId" : "11",
+          "id" : "47",
+          "sourceId" : "30",
+          "tags" : "Relationship",
+          "technology" : "JSON over HTTPS"
+        } ],
+        "tags" : "Element,Container,CLI",
+        "technology" : "Python"
+      }, {
+        "description" : "상품 카탈로그와 상세 자료를 수집 시점별로 보존한다.",
+        "documentation" : { },
+        "id" : "31",
+        "name" : "Snapshot Store",
+        "properties" : {
+          "structurizr.dsl.identifier" : "snapshots"
+        },
+        "tags" : "Element,Container,Snapshot",
+        "technology" : "File System Directory"
+      }, {
+        "description" : "정제된 원두 상품 정보와 출처를 관리한다.",
+        "documentation" : { },
+        "id" : "32",
+        "name" : "Product Database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "products"
+        },
+        "tags" : "Element,Container,Data Store",
+        "technology" : "PostgreSQL"
+      }, {
+        "description" : "원두 검색 문서와 임베딩 벡터를 관리한다.",
+        "documentation" : { },
+        "id" : "33",
+        "name" : "Search Index",
+        "properties" : {
+          "structurizr.dsl.identifier" : "search"
+        },
+        "tags" : "Element,Container,Data Store",
+        "technology" : "Weaviate"
+      }, {
+        "description" : "추천 트레이스, 평가 데이터셋과 실험 결과를 관리한다.",
+        "documentation" : { },
+        "id" : "34",
+        "name" : "Langfuse",
+        "properties" : {
+          "structurizr.dsl.identifier" : "langfuse"
+        },
+        "tags" : "Element,Container,Observability",
+        "technology" : "Self-hosted"
+      } ],
       "description" : "원두를 추천하고 근거와 출처를 제시한다. 검색과 답변의 품질 평가를 지원한다.",
       "documentation" : { },
       "id" : "3",
@@ -232,16 +396,30 @@
   "properties" : {
     "structurizr.inspection.info" : "0",
     "structurizr.inspection.ignore" : "0",
-    "structurizr.inspection.error" : "18",
+    "structurizr.inspection.error" : "20",
     "structurizr.inspection.warning" : "0",
-    "structurizr.dsl" : "d29ya3NwYWNlICJDb2ZmZWUgQ3VyYXRvciIgIuybkOuRkCDstpTsspzqs7wg7ZKI7KeIIO2PieqwgOulvCDsnITtlZwg7Iuc7Iqk7YWcIiB7CiAgICBtb2RlbCB7CiAgICAgICAgaG9tZUJyZXdlciA9IHBlcnNvbiAi7ZmI67iM66Oo7J6JIOyCrOyaqeyekCIgIuy3qO2WpeqzvCDrp4jsi6Qg7J2M66OMIOuYkOuKlCDstpTstpwg67Cp7Iud7JeQIOunnuuKlCDsm5DrkZDrpbwg6rOg66W464ukLiIKICAgICAgICBkZXZlbG9wZXIgPSBwZXJzb24gIu2UhOuhnOygne2KuCDqsJzrsJzsnpAiICLsm5DrkZAg7J6Q66OM66W8IOq0gOumrO2VmOqzoCDqsoDsg4nqs7wg64u167OA7J2YIO2SiOyniOydhCDtj4nqsIDtlZzri6QuIgoKICAgICAgICBjb2ZmZWVDdXJhdG9yID0gc29mdHdhcmVTeXN0ZW0gIkNvZmZlZSBDdXJhdG9yIiAi7JuQ65GQ66W8IOy2lOyynO2VmOqzoCDqt7zqsbDsmYAg7Lac7LKY66W8IOygnOyLnO2VnOuLpC4g6rKA7IOJ6rO8IOuLteuzgOydmCDtkojsp4gg7Y+J6rCA66W8IOyngOybkO2VnOuLpC4iCiAgICAgICAgdW5zcGVjaWFsdHkgPSBzb2Z0d2FyZVN5c3RlbSAi7Ja47Iqk7Y6Y7IWc7YuwIiAi7JuQ65GQIOyDge2SiCDsoJXrs7Trpbwg7KCc6rO17ZWY6rOgIOybkOuRkOulvCDtjJDrp6TtlZzri6QuIiB7CiAgICAgICAgICAgIHRhZ3MgIkV4dGVybmFsIgogICAgICAgIH0KCiAgICAgICAgaG9tZUJyZXdlciAtPiBjb2ZmZWVDdXJhdG9yICLsm5DtlZjripQg66eb6rO8IOuniOyLpCDsnYzro4wg65iQ64qUIOy2lOy2nCDrsKnsi53snYQg7JWM66Ck7KSA64ukLiIKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IGhvbWVCcmV3ZXIgIuybkOuRkCDtm4Trs7TsmYAg67mE6rWQIOq3vOqxsCwg7Lac7LKY66W8IOygnOqzte2VnOuLpC4iCgogICAgICAgIGRldmVsb3BlciAtPiBjb2ZmZWVDdXJhdG9yICLsnpDro4wg7IiY7KeR6rO8IO2SiOyniCDtj4nqsIDrpbwg7Iuk7ZaJ7ZWc64ukLiIKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IGRldmVsb3BlciAi7IiY7KeR7ZWcIOyekOujjOyZgCDsp4jrrLjrs4Qg6rKA7IOJIOqysOqzvCwg64u167OA7J2EIOuztOyXrOykgOuLpC4iCgogICAgICAgIHVuc3BlY2lhbHR5IC0+IGNvZmZlZUN1cmF0b3IgIuybkOuRkCDsg4Htkogg7KCV67O066W8IOygnOqzte2VnOuLpC4iCiAgICAgICAgaG9tZUJyZXdlciAtPiB1bnNwZWNpYWx0eSAi7ZiE7J6sIOqwgOqyqeqzvCDsnqzqs6Drpbwg7ZmV7J247ZWY6rOgIOybkOuRkOulvCDqtazrp6TtlZzri6QuIiB7CiAgICAgICAgICAgIHRhZ3MgIlB1cmNoYXNlIgogICAgICAgIH0KCiAgICAgICAgbW9kZWxIdWIgPSBzb2Z0d2FyZVN5c3RlbSAiT3BlbiBBSSBTZXJ2aWNlIEh1YiIgIu2FjeyKpO2KuOulvCDrsqHthLDroZwg67OA7ZmY7ZWY6rOgIOyniOusuOyXkCDrjIDtlZwg64u167OA7J2EIOyDneyEse2VnOuLpC4iIHsKICAgICAgICAgICAgdGFncyAiRXh0ZXJuYWwiCiAgICAgICAgfQoKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IHVuc3BlY2lhbHR5ICLsm5DrkZAg7IOB7ZKIIOygleuztOulvCDsobDtmoztlZzri6QuIiAiSlNPTi9IVFRQUyIKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IG1vZGVsSHViICLsm5DrkZAg7J6Q66OM7JmAIOyniOusuOydmCDsnoTrsqDrlKnsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04vSFRUUFMiCiAgICAgICAgY29mZmVlQ3VyYXRvciAtPiBtb2RlbEh1YiAi7LaU7LKcIOuLteuzgCDsg53shLHsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04vSFRUUFMiCgogICAgICAgIGxvY2FsID0gZGVwbG95bWVudEVudmlyb25tZW50ICJMb2NhbCIgewogICAgICAgICAgICBkZXZpY2UgPSBkZXBsb3ltZW50Tm9kZSAi7IKs7Jqp7J6QIOq4sOq4sCIgewogICAgICAgICAgICAgICAgYnJvd3NlciA9IGluZnJhc3RydWN0dXJlTm9kZSAi7Ju5IOu4jOudvOyasOyggCIgIuyCrOyaqeyekOydmCDsp4jrrLjsnYQg7KCE64us7ZWY6rOgIOy2lOyynCDqsrDqs7zsmYAg7Lac7LKY66W8IO2RnOyLnO2VnOuLpC4iIHsKICAgICAgICAgICAgICAgICAgICB0YWdzICJUZWNobmljYWxDb250ZXh0IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgICAgIHJ1bnRpbWUgPSBkZXBsb3ltZW50Tm9kZSAiQ29mZmVlIEN1cmF0b3Ig7Iuk7ZaJIO2ZmOqyvSIgewogICAgICAgICAgICAgICAgYXBwID0gc29mdHdhcmVTeXN0ZW1JbnN0YW5jZSBjb2ZmZWVDdXJhdG9yIHsKICAgICAgICAgICAgICAgICAgICB0YWdzICJUZWNobmljYWxDb250ZXh0IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgICAgIHN0b3JlSG9zdCA9IGRlcGxveW1lbnROb2RlICJhcGkudW5zcGVjaWFsdHkuY29tIiB7CiAgICAgICAgICAgICAgICBjYXRhbG9nID0gc29mdHdhcmVTeXN0ZW1JbnN0YW5jZSB1bnNwZWNpYWx0eSB7CiAgICAgICAgICAgICAgICAgICAgdGFncyAiVGVjaG5pY2FsQ29udGV4dCIKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgICAgICBodWJIb3N0ID0gZGVwbG95bWVudE5vZGUgIm9wZW4uaGFzYS5yZS5rciIgewogICAgICAgICAgICAgICAgaHViID0gc29mdHdhcmVTeXN0ZW1JbnN0YW5jZSBtb2RlbEh1YiB7CiAgICAgICAgICAgICAgICAgICAgdGFncyAiVGVjaG5pY2FsQ29udGV4dCIKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQoKICAgICAgICAgICAgYnJvd3NlciAtPiBhcHAgIuybkOuRkCDstpTsspzsnYQg7JqU7LKt7ZWc64ukLiIgIkhUVFAoUykiCiAgICAgICAgfQogICAgfQoKICAgIHZpZXdzIHsKICAgICAgICBzeXN0ZW1Db250ZXh0IGNvZmZlZUN1cmF0b3IgIkJ1c2luZXNzQ29udGV4dCIgewogICAgICAgICAgICB0aXRsZSAiQ29mZmVlIEN1cmF0b3Ig4oCUIEJ1c2luZXNzIENvbnRleHQiCiAgICAgICAgICAgIGluY2x1ZGUgaG9tZUJyZXdlciBkZXZlbG9wZXIgdW5zcGVjaWFsdHkKICAgICAgICAgICAgLy8g7IOB7ZKIIOygleuztOydmCDsoITri6wg67Cp7Zal66eMIO2RnOyLnO2VnOuLpC4KICAgICAgICAgICAgZXhjbHVkZSBjb2ZmZWVDdXJhdG9yLT51bnNwZWNpYWx0eQogICAgICAgICAgICBwcm9wZXJ0aWVzIHsKICAgICAgICAgICAgICAgICJzdHJ1Y3R1cml6ci5tZXRhZGF0YSIgImZhbHNlIgogICAgICAgICAgICB9CiAgICAgICAgfQoKICAgICAgICBkZXBsb3ltZW50ICogbG9jYWwgIlRlY2huaWNhbENvbnRleHQiIHsKICAgICAgICAgICAgdGl0bGUgIkNvZmZlZSBDdXJhdG9yIOKAlCBUZWNobmljYWwgQ29udGV4dCIKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIC8vIOq4sOyIoCDrt7Dsl5DshJzripQgQVBJIO2YuOy2nCDrsKntlqXrp4wg7ZGc7Iuc7ZWc64ukLgogICAgICAgICAgICBleGNsdWRlIGNhdGFsb2ctPmFwcAogICAgICAgICAgICBwcm9wZXJ0aWVzIHsKICAgICAgICAgICAgICAgICJzdHJ1Y3R1cml6ci5tZXRhZGF0YSIgImZhbHNlIgogICAgICAgICAgICB9CiAgICAgICAgfQoKICAgICAgICBzdHlsZXMgewogICAgICAgICAgICBlbGVtZW50ICJJbmZyYXN0cnVjdHVyZSBOb2RlIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBXZWJCcm93c2VyCiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICMyMTQ0NUIKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJEZXBsb3ltZW50IE5vZGUiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgI0ZGRkZGRgogICAgICAgICAgICAgICAgY29sb3IgIzIxNDQ1QgogICAgICAgICAgICAgICAgc3Ryb2tlICM4Mjk2QTMKICAgICAgICAgICAgICAgIHN0cm9rZVdpZHRoIDIKICAgICAgICAgICAgICAgIGZvbnRTaXplIDIyCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRWxlbWVudCIgewogICAgICAgICAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICAgICAgICAgICAgd2lkdGggMzcwCiAgICAgICAgICAgICAgICBoZWlnaHQgMjYwCiAgICAgICAgICAgICAgICBmb250U2l6ZSAyMwogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlBlcnNvbiIgewogICAgICAgICAgICAgICAgc2hhcGUgUGVyc29uCiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICMyMTQ0NUIKICAgICAgICAgICAgICAgIGhlaWdodCAzMzAKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJTb2Z0d2FyZSBTeXN0ZW0iIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzEwNkI2OAogICAgICAgICAgICAgICAgc2hhcGUgUm91bmRlZEJveAogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkV4dGVybmFsIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICM1ODY1NzUKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJUZWNobmljYWxDb250ZXh0IiB7CiAgICAgICAgICAgICAgICBkZXNjcmlwdGlvbiBmYWxzZQogICAgICAgICAgICAgICAgaGVpZ2h0IDE3MAogICAgICAgICAgICB9CiAgICAgICAgICAgIHJlbGF0aW9uc2hpcCAiUmVsYXRpb25zaGlwIiB7CiAgICAgICAgICAgICAgICBjb2xvciAjMzM0OTVBCiAgICAgICAgICAgICAgICBkYXNoZWQgZmFsc2UKICAgICAgICAgICAgICAgIHRoaWNrbmVzcyAzCiAgICAgICAgICAgICAgICB3aWR0aCAyNjAKICAgICAgICAgICAgICAgIGZvbnRTaXplIDI0CiAgICAgICAgICAgIH0KICAgICAgICAgICAgcmVsYXRpb25zaGlwICJQdXJjaGFzZSIgewogICAgICAgICAgICAgICAgZGFzaGVkIHRydWUKICAgICAgICAgICAgICAgIGNvbG9yICM1ODY1NzUKICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KfQ=="
+    "structurizr.dsl" : "d29ya3NwYWNlICJDb2ZmZWUgQ3VyYXRvciIgIuybkOuRkCDstpTsspzqs7wg7ZKI7KeIIO2PieqwgOulvCDsnITtlZwg7Iuc7Iqk7YWcIiB7CiAgICBtb2RlbCB7CiAgICAgICAgaG9tZUJyZXdlciA9IHBlcnNvbiAi7ZmI67iM66Oo7J6JIOyCrOyaqeyekCIgIuy3qO2WpeqzvCDrp4jsi6Qg7J2M66OMIOuYkOuKlCDstpTstpwg67Cp7Iud7JeQIOunnuuKlCDsm5DrkZDrpbwg6rOg66W464ukLiIKICAgICAgICBkZXZlbG9wZXIgPSBwZXJzb24gIu2UhOuhnOygne2KuCDqsJzrsJzsnpAiICLsm5DrkZAg7J6Q66OM66W8IOq0gOumrO2VmOqzoCDqsoDsg4nqs7wg64u167OA7J2YIO2SiOyniOydhCDtj4nqsIDtlZzri6QuIgoKICAgICAgICBjb2ZmZWVDdXJhdG9yID0gc29mdHdhcmVTeXN0ZW0gIkNvZmZlZSBDdXJhdG9yIiAi7JuQ65GQ66W8IOy2lOyynO2VmOqzoCDqt7zqsbDsmYAg7Lac7LKY66W8IOygnOyLnO2VnOuLpC4g6rKA7IOJ6rO8IOuLteuzgOydmCDtkojsp4gg7Y+J6rCA66W8IOyngOybkO2VnOuLpC4iCiAgICAgICAgdW5zcGVjaWFsdHkgPSBzb2Z0d2FyZVN5c3RlbSAi7Ja47Iqk7Y6Y7IWc7YuwIiAi7JuQ65GQIOyDge2SiCDsoJXrs7Trpbwg7KCc6rO17ZWY6rOgIOybkOuRkOulvCDtjJDrp6TtlZzri6QuIiB7CiAgICAgICAgICAgIHRhZ3MgIkV4dGVybmFsIgogICAgICAgIH0KCiAgICAgICAgaG9tZUJyZXdlciAtPiBjb2ZmZWVDdXJhdG9yICLsm5DtlZjripQg66eb6rO8IOuniOyLpCDsnYzro4wg65iQ64qUIOy2lOy2nCDrsKnsi53snYQg7JWM66Ck7KSA64ukLiIKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IGhvbWVCcmV3ZXIgIuybkOuRkCDtm4Trs7TsmYAg67mE6rWQIOq3vOqxsCwg7Lac7LKY66W8IOygnOqzte2VnOuLpC4iCgogICAgICAgIGRldmVsb3BlciAtPiBjb2ZmZWVDdXJhdG9yICLsnpDro4wg7IiY7KeR6rO8IO2SiOyniCDtj4nqsIDrpbwg7Iuk7ZaJ7ZWc64ukLiIKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IGRldmVsb3BlciAi7IiY7KeR7ZWcIOyekOujjOyZgCDsp4jrrLjrs4Qg6rKA7IOJIOqysOqzvCwg64u167OA7J2EIOuztOyXrOykgOuLpC4iCgogICAgICAgIHVuc3BlY2lhbHR5IC0+IGNvZmZlZUN1cmF0b3IgIuybkOuRkCDsg4Htkogg7KCV67O066W8IOygnOqzte2VnOuLpC4iCiAgICAgICAgaG9tZUJyZXdlciAtPiB1bnNwZWNpYWx0eSAi7ZiE7J6sIOqwgOqyqeqzvCDsnqzqs6Drpbwg7ZmV7J247ZWY6rOgIOybkOuRkOulvCDqtazrp6TtlZzri6QuIiB7CiAgICAgICAgICAgIHRhZ3MgIlB1cmNoYXNlIgogICAgICAgIH0KCiAgICAgICAgbW9kZWxIdWIgPSBzb2Z0d2FyZVN5c3RlbSAiT3BlbiBBSSBTZXJ2aWNlIEh1YiIgIu2FjeyKpO2KuOulvCDrsqHthLDroZwg67OA7ZmY7ZWY6rOgIOyniOusuOyXkCDrjIDtlZwg64u167OA7J2EIOyDneyEse2VnOuLpC4iIHsKICAgICAgICAgICAgdGFncyAiRXh0ZXJuYWwiCiAgICAgICAgfQoKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IHVuc3BlY2lhbHR5ICLsm5DrkZAg7IOB7ZKIIOygleuztOulvCDsobDtmoztlZzri6QuIiAiSlNPTi9IVFRQUyIKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IG1vZGVsSHViICLsm5DrkZAg7J6Q66OM7JmAIOyniOusuOydmCDsnoTrsqDrlKnsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04vSFRUUFMiCiAgICAgICAgY29mZmVlQ3VyYXRvciAtPiBtb2RlbEh1YiAi7LaU7LKcIOuLteuzgCDsg53shLHsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04vSFRUUFMiCgogICAgICAgIGxvY2FsID0gZGVwbG95bWVudEVudmlyb25tZW50ICJMb2NhbCIgewogICAgICAgICAgICBkZXZpY2UgPSBkZXBsb3ltZW50Tm9kZSAi7IKs7Jqp7J6QIOq4sOq4sCIgewogICAgICAgICAgICAgICAgYnJvd3NlciA9IGluZnJhc3RydWN0dXJlTm9kZSAi7Ju5IOu4jOudvOyasOyggCIgIuyCrOyaqeyekOydmCDsp4jrrLjsnYQg7KCE64us7ZWY6rOgIOy2lOyynCDqsrDqs7zsmYAg7Lac7LKY66W8IO2RnOyLnO2VnOuLpC4iIHsKICAgICAgICAgICAgICAgICAgICB0YWdzICJUZWNobmljYWxDb250ZXh0IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgICAgIHJ1bnRpbWUgPSBkZXBsb3ltZW50Tm9kZSAiQ29mZmVlIEN1cmF0b3Ig7Iuk7ZaJIO2ZmOqyvSIgewogICAgICAgICAgICAgICAgYXBwID0gc29mdHdhcmVTeXN0ZW1JbnN0YW5jZSBjb2ZmZWVDdXJhdG9yIHsKICAgICAgICAgICAgICAgICAgICB0YWdzICJUZWNobmljYWxDb250ZXh0IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgICAgIHN0b3JlSG9zdCA9IGRlcGxveW1lbnROb2RlICJhcGkudW5zcGVjaWFsdHkuY29tIiB7CiAgICAgICAgICAgICAgICBjYXRhbG9nID0gc29mdHdhcmVTeXN0ZW1JbnN0YW5jZSB1bnNwZWNpYWx0eSB7CiAgICAgICAgICAgICAgICAgICAgdGFncyAiVGVjaG5pY2FsQ29udGV4dCIKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgICAgICBodWJIb3N0ID0gZGVwbG95bWVudE5vZGUgIm9wZW4uaGFzYS5yZS5rciIgewogICAgICAgICAgICAgICAgaHViID0gc29mdHdhcmVTeXN0ZW1JbnN0YW5jZSBtb2RlbEh1YiB7CiAgICAgICAgICAgICAgICAgICAgdGFncyAiVGVjaG5pY2FsQ29udGV4dCIKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQoKICAgICAgICAgICAgYnJvd3NlciAtPiBhcHAgIuybkOuRkCDstpTsspzsnYQg7JqU7LKt7ZWc64ukLiIgIkhUVFAoUykiCiAgICAgICAgfQoKICAgICAgICAhZWxlbWVudCBjb2ZmZWVDdXJhdG9yIHsKICAgICAgICAgICAgd2ViVUkgPSBjb250YWluZXIgIldlYiBVSSIgIuyCrOyaqeyekOydmCDsp4jrrLjsnYQg67Cb6rOgIOybkOuRkCDtm4Trs7TsmYAg7LaU7LKcIOq3vOqxsOulvCDtkZzsi5ztlZzri6QuIiB7CiAgICAgICAgICAgICAgICB0YWdzICJXZWIgVUkiCiAgICAgICAgICAgIH0KICAgICAgICAgICAgYmFja2VuZCA9IGNvbnRhaW5lciAiQmFja2VuZCBBUEkiICLsm5DrkZDrpbwg6rKA7IOJ7ZWY6rOgIOy2nOyymOulvCDtj6ztlajtlZwg7LaU7LKcIOuLteuzgOydhCDsoJzqs7XtlZzri6QuIiAiUHl0aG9uLCBGYXN0QVBJIgogICAgICAgICAgICBjbGkgPSBjb250YWluZXIgIkNMSSBBcHBsaWNhdGlvbiIgIuybkOuRkCDrjbDsnbTthLDrpbwg6rWs7LaV7ZWY6rOgIOy2lOyynCDtkojsp4jsnYQg7Y+J6rCA7ZWc64ukLiIgIlB5dGhvbiIgewogICAgICAgICAgICAgICAgdGFncyAiQ0xJIgogICAgICAgICAgICB9CiAgICAgICAgICAgIHNuYXBzaG90cyA9IGNvbnRhaW5lciAiU25hcHNob3QgU3RvcmUiICLsg4Htkogg7Lm07YOI66Gc6re47JmAIOyDgeyEuCDsnpDro4zrpbwg7IiY7KeRIOyLnOygkOuzhOuhnCDrs7TsobTtlZzri6QuIiAiRmlsZSBTeXN0ZW0gRGlyZWN0b3J5IiB7CiAgICAgICAgICAgICAgICB0YWdzICJTbmFwc2hvdCIKICAgICAgICAgICAgfQogICAgICAgICAgICBwcm9kdWN0cyA9IGNvbnRhaW5lciAiUHJvZHVjdCBEYXRhYmFzZSIgIuygleygnOuQnCDsm5DrkZAg7IOB7ZKIIOygleuztOyZgCDstpzsspjrpbwg6rSA66as7ZWc64ukLiIgIlBvc3RncmVTUUwiIHsKICAgICAgICAgICAgICAgIHRhZ3MgIkRhdGEgU3RvcmUiCiAgICAgICAgICAgIH0KICAgICAgICAgICAgc2VhcmNoID0gY29udGFpbmVyICJTZWFyY2ggSW5kZXgiICLsm5DrkZAg6rKA7IOJIOusuOyEnOyZgCDsnoTrsqDrlKkg67Kh7YSw66W8IOq0gOumrO2VnOuLpC4iICJXZWF2aWF0ZSIgewogICAgICAgICAgICAgICAgdGFncyAiRGF0YSBTdG9yZSIKICAgICAgICAgICAgfQogICAgICAgICAgICBsYW5nZnVzZSA9IGNvbnRhaW5lciAiTGFuZ2Z1c2UiICLstpTsspwg7Yq466CI7J207IqkLCDtj4nqsIAg642w7J207YSw7IWL6rO8IOyLpO2XmCDqsrDqs7zrpbwg6rSA66as7ZWc64ukLiIgIlNlbGYtaG9zdGVkIiB7CiAgICAgICAgICAgICAgICB0YWdzICJPYnNlcnZhYmlsaXR5IgogICAgICAgICAgICB9CiAgICAgICAgfQoKICAgICAgICBob21lQnJld2VyIC0+IHdlYlVJICLsm5DrkZAg7LaU7LKc7J2EIOyalOyyre2VnOuLpC4iICLsm7kg67iM65287Jqw7KCAIgogICAgICAgIGRldmVsb3BlciAtPiBjbGkgIuuNsOydtO2EsCDqtazstpXqs7wg7Y+J6rCA66W8IOyLpO2Wie2VnOuLpC4iICLroZzsu6wg7YSw66+464SQIgogICAgICAgIHdlYlVJIC0+IGJhY2tlbmQgIuybkOuRkCDstpTsspzsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04gb3ZlciBIVFRQIgogICAgICAgIGJhY2tlbmQgLT4gcHJvZHVjdHMgIuyDge2SiOqzvCDstpzsspjrpbwg7KGw7ZqM7ZWc64ukLiIgIlNRTCIKICAgICAgICBiYWNrZW5kIC0+IHNlYXJjaCAi7JuQ65GQIO2bhOuztOulvCDqsoDsg4ntlZzri6QuIiAiV2VhdmlhdGUgQVBJIgogICAgICAgIGJhY2tlbmQgLT4gbGFuZ2Z1c2UgIuy2lOyynCDqs7zsoJXsnYQg6riw66Gd7ZWc64ukLiIgIkxhbmdmdXNlIEFQSSIKICAgICAgICBiYWNrZW5kIC0+IG1vZGVsSHViICLsp4jrrLgg7J6E67Kg65Sp6rO8IOuLteuzgCDsg53shLHsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04gb3ZlciBIVFRQUyIKICAgICAgICBjbGkgLT4gdW5zcGVjaWFsdHkgIuyDge2SiCDsnpDro4zrpbwg7IiY7KeR7ZWc64ukLiIgIkpTT04gb3ZlciBIVFRQUyIKICAgICAgICBjbGkgLT4gc25hcHNob3RzICLsm5Drs7jsnYQg7KCA7J6l7ZWY6rOgIOyhsO2ajO2VnOuLpC4iICJGaWxlIEkvTyIKICAgICAgICBjbGkgLT4gcHJvZHVjdHMgIuyDge2SiOqzvCDstpzsspjrpbwg7KCA7J6l7ZWY6rOgIOyhsO2ajO2VnOuLpC4iICJTUUwiCiAgICAgICAgY2xpIC0+IHNlYXJjaCAi7J24642x7Iqk66W8IOq1rOy2le2VmOqzoCDtj4nqsIAg7IucIOqygOyDie2VnOuLpC4iICJXZWF2aWF0ZSBBUEkiCiAgICAgICAgY2xpIC0+IGxhbmdmdXNlICLtj4nqsIAg642w7J207YSw7IWL6rO8IOyLpO2XmCDqsrDqs7zrpbwg6rSA66as7ZWc64ukLiIgIkxhbmdmdXNlIEFQSSIKICAgICAgICBjbGkgLT4gbW9kZWxIdWIgIuyehOuyoOuUqeqzvCDtj4nqsIAg64yA7IOBIOuLteuzgCDsg53shLHsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04gb3ZlciBIVFRQUyIKICAgIH0KCiAgICB2aWV3cyB7CiAgICAgICAgc3lzdGVtQ29udGV4dCBjb2ZmZWVDdXJhdG9yICJCdXNpbmVzc0NvbnRleHQiIHsKICAgICAgICAgICAgdGl0bGUgIkNvZmZlZSBDdXJhdG9yIOKAlCBCdXNpbmVzcyBDb250ZXh0IgogICAgICAgICAgICBpbmNsdWRlIGhvbWVCcmV3ZXIgZGV2ZWxvcGVyIHVuc3BlY2lhbHR5CiAgICAgICAgICAgIC8vIOyDge2SiCDsoJXrs7TsnZgg7KCE64usIOuwqe2WpeunjCDtkZzsi5ztlZzri6QuCiAgICAgICAgICAgIGV4Y2x1ZGUgY29mZmVlQ3VyYXRvci0+dW5zcGVjaWFsdHkKICAgICAgICAgICAgcHJvcGVydGllcyB7CiAgICAgICAgICAgICAgICAic3RydWN0dXJpenIubWV0YWRhdGEiICJmYWxzZSIKICAgICAgICAgICAgfQogICAgICAgIH0KCiAgICAgICAgZGVwbG95bWVudCAqIGxvY2FsICJUZWNobmljYWxDb250ZXh0IiB7CiAgICAgICAgICAgIHRpdGxlICJDb2ZmZWUgQ3VyYXRvciDigJQgVGVjaG5pY2FsIENvbnRleHQiCiAgICAgICAgICAgIGluY2x1ZGUgKgogICAgICAgICAgICAvLyDquLDsiKAg67ew7JeQ7ISc64qUIEFQSSDtmLjstpwg67Cp7Zal66eMIO2RnOyLnO2VnOuLpC4KICAgICAgICAgICAgZXhjbHVkZSBjYXRhbG9nLT5hcHAKICAgICAgICAgICAgcHJvcGVydGllcyB7CiAgICAgICAgICAgICAgICAic3RydWN0dXJpenIubWV0YWRhdGEiICJmYWxzZSIKICAgICAgICAgICAgfQogICAgICAgIH0KCiAgICAgICAgY29udGFpbmVyIGNvZmZlZUN1cmF0b3IgIldoaXRlYm94T3ZlcmFsbFN5c3RlbSIgewogICAgICAgICAgICB0aXRsZSAiQ29mZmVlIEN1cmF0b3Ig4oCUIFdoaXRlYm94IE92ZXJhbGwgU3lzdGVtIgogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgZXhjbHVkZSBob21lQnJld2VyLT51bnNwZWNpYWx0eQogICAgICAgIH0KCiAgICAgICAgc3R5bGVzIHsKICAgICAgICAgICAgZWxlbWVudCAiSW5mcmFzdHJ1Y3R1cmUgTm9kZSIgewogICAgICAgICAgICAgICAgc2hhcGUgV2ViQnJvd3NlcgogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMjE0NDVCCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRGVwbG95bWVudCBOb2RlIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICNGRkZGRkYKICAgICAgICAgICAgICAgIGNvbG9yICMyMTQ0NUIKICAgICAgICAgICAgICAgIHN0cm9rZSAjODI5NkEzCiAgICAgICAgICAgICAgICBzdHJva2VXaWR0aCAyCiAgICAgICAgICAgICAgICBmb250U2l6ZSAyMgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkVsZW1lbnQiIHsKICAgICAgICAgICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgICAgICAgICAgIHdpZHRoIDM3MAogICAgICAgICAgICAgICAgaGVpZ2h0IDI2MAogICAgICAgICAgICAgICAgZm9udFNpemUgMjMKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJQZXJzb24iIHsKICAgICAgICAgICAgICAgIHNoYXBlIFBlcnNvbgogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMjE0NDVCCiAgICAgICAgICAgICAgICBoZWlnaHQgMzMwCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiU29mdHdhcmUgU3lzdGVtIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICMxMDZCNjgKICAgICAgICAgICAgICAgIHNoYXBlIFJvdW5kZWRCb3gKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJFeHRlcm5hbCIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjNTg2NTc1CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiVGVjaG5pY2FsQ29udGV4dCIgewogICAgICAgICAgICAgICAgZGVzY3JpcHRpb24gZmFsc2UKICAgICAgICAgICAgICAgIGhlaWdodCAxNzAKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJDb250YWluZXIiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzEwNkI2OAogICAgICAgICAgICAgICAgc2hhcGUgUm91bmRlZEJveAogICAgICAgICAgICAgICAgZGVzY3JpcHRpb24gZmFsc2UKICAgICAgICAgICAgICAgIGhlaWdodCAxODAKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJXZWIgVUkiIHsKICAgICAgICAgICAgICAgIHNoYXBlIFdlYkJyb3dzZXIKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJDTEkiIHsKICAgICAgICAgICAgICAgIHNoYXBlIFRlcm1pbmFsCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiU25hcHNob3QiIHsKICAgICAgICAgICAgICAgIHNoYXBlIEZvbGRlcgogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMjQ1ODc5CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRGF0YSBTdG9yZSIgewogICAgICAgICAgICAgICAgc2hhcGUgQ3lsaW5kZXIKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzI0NTg3OQogICAgICAgICAgICAgICAgaGVpZ2h0IDIwMAogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIk9ic2VydmFiaWxpdHkiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzUzNDc3OQogICAgICAgICAgICB9CiAgICAgICAgICAgIHJlbGF0aW9uc2hpcCAiUmVsYXRpb25zaGlwIiB7CiAgICAgICAgICAgICAgICBjb2xvciAjMzM0OTVBCiAgICAgICAgICAgICAgICBkYXNoZWQgZmFsc2UKICAgICAgICAgICAgICAgIHRoaWNrbmVzcyAzCiAgICAgICAgICAgICAgICB3aWR0aCAyNjAKICAgICAgICAgICAgICAgIGZvbnRTaXplIDI0CiAgICAgICAgICAgIH0KICAgICAgICAgICAgcmVsYXRpb25zaGlwICJQdXJjaGFzZSIgewogICAgICAgICAgICAgICAgZGFzaGVkIHRydWUKICAgICAgICAgICAgICAgIGNvbG9yICM1ODY1NzUKICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KfQ=="
   },
   "views" : {
     "configuration" : {
-      "lastSavedView" : "TechnicalContext",
+      "lastSavedView" : "WhiteboxOverallSystem",
       "metadataSymbols" : "SquareBrackets",
       "styles" : {
         "elements" : [ {
+          "shape" : "Terminal",
+          "tag" : "CLI"
+        }, {
+          "background" : "#106b68",
+          "description" : false,
+          "height" : 180,
+          "shape" : "RoundedBox",
+          "tag" : "Container"
+        }, {
+          "background" : "#245879",
+          "height" : 200,
+          "shape" : "Cylinder",
+          "tag" : "Data Store"
+        }, {
           "background" : "#ffffff",
           "color" : "#21445b",
           "fontSize" : 22,
@@ -262,10 +440,17 @@
           "shape" : "WebBrowser",
           "tag" : "Infrastructure Node"
         }, {
+          "background" : "#534779",
+          "tag" : "Observability"
+        }, {
           "background" : "#21445b",
           "height" : 330,
           "shape" : "Person",
           "tag" : "Person"
+        }, {
+          "background" : "#245879",
+          "shape" : "Folder",
+          "tag" : "Snapshot"
         }, {
           "background" : "#106b68",
           "shape" : "RoundedBox",
@@ -274,6 +459,9 @@
           "description" : false,
           "height" : 170,
           "tag" : "TechnicalContext"
+        }, {
+          "shape" : "WebBrowser",
+          "tag" : "Web UI"
         } ],
         "relationships" : [ {
           "color" : "#586575",
@@ -290,6 +478,116 @@
       },
       "terminology" : { }
     },
+    "containerViews" : [ {
+      "dimensions" : {
+        "height" : 2575,
+        "width" : 3665
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 199,
+        "y" : 1785
+      }, {
+        "id" : "2",
+        "x" : 229,
+        "y" : 665
+      }, {
+        "id" : "4",
+        "x" : 1024,
+        "y" : 160
+      }, {
+        "id" : "11",
+        "x" : 3094,
+        "y" : 1300
+      }, {
+        "id" : "28",
+        "x" : 1029,
+        "y" : 1880
+      }, {
+        "id" : "29",
+        "x" : 1744,
+        "y" : 1880
+      }, {
+        "id" : "30",
+        "x" : 1029,
+        "y" : 770
+      }, {
+        "id" : "31",
+        "x" : 2399,
+        "y" : 775
+      }, {
+        "id" : "32",
+        "x" : 1029,
+        "y" : 1345
+      }, {
+        "id" : "33",
+        "x" : 1744,
+        "y" : 1345
+      }, {
+        "id" : "34",
+        "x" : 2399,
+        "y" : 1355
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "WhiteboxOverallSystem",
+      "name" : "Container View: Coffee Curator",
+      "order" : 3,
+      "properties": {
+        "structurizr.metadata" : "false"
+      },
+      "relationships" : [ {
+        "id" : "35",
+        "position" : 36
+      }, {
+        "id" : "36",
+        "position" : 52
+      }, {
+        "id" : "37"
+      }, {
+        "id" : "38"
+      }, {
+        "id" : "39"
+      }, {
+        "id" : "40",
+        "vertices" : [ {
+          "x" : 2584,
+          "y" : 1970
+        } ]
+      }, {
+        "id" : "41",
+        "position" : 72,
+        "vertices" : [ {
+          "x" : 1929,
+          "y" : 2335
+        }, {
+          "x" : 3279,
+          "y" : 2335
+        } ]
+      }, {
+        "id" : "42",
+        "position" : 42
+      }, {
+        "id" : "43"
+      }, {
+        "id" : "44"
+      }, {
+        "id" : "45"
+      }, {
+        "id" : "46"
+      }, {
+        "id" : "47",
+        "position" : 72,
+        "vertices" : [ {
+          "x" : 1694,
+          "y" : 540
+        }, {
+          "x" : 3279,
+          "y" : 540
+        } ]
+      } ],
+      "softwareSystemId" : "3",
+      "title" : "Coffee Curator — Whitebox Overall System"
+    } ],
     "deploymentViews" : [ {
       "dimensions" : {
         "height" : 1000,
