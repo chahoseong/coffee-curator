@@ -66,7 +66,7 @@ workspace "Coffee Curator" "원두 추천과 품질 평가를 위한 시스템" 
             products = container "Product Database" "정제된 원두 상품 정보와 출처를 관리한다." "PostgreSQL" {
                 tags "Data Store"
             }
-            search = container "Search Index" "원두 검색 문서와 임베딩 벡터를 관리한다." "Weaviate" {
+            search = container "Vector Database" "원두 검색 문서와 임베딩 벡터를 관리한다." "Weaviate" {
                 tags "Data Store"
             }
             langfuse = container "Langfuse" "추천 트레이스, 평가 데이터셋과 실험 결과를 관리한다." "Self-hosted" {
@@ -87,6 +87,30 @@ workspace "Coffee Curator" "원두 추천과 품질 평가를 위한 시스템" 
         cli -> search "인덱스를 구축하고 평가 시 검색한다." "Weaviate API"
         cli -> langfuse "평가 데이터셋과 실험 결과를 관리한다." "Langfuse API"
         cli -> modelHub "임베딩과 평가 대상 답변 생성을 요청한다." "JSON over HTTPS"
+
+        !element cli {
+            commandHandler = component "Command Handler" "명령과 인자를 해석하고 작업을 실행한 뒤 결과와 오류를 출력한다." "Python"
+            ingestion = component "Ingestion" "원본 자료를 수집하고 상품 정보와 출처를 정제하여 검색 인덱스를 구축한다." "Python"
+            recommendation = component "Recommendation" "Backend API와 공유하는 추천 로직으로 원두 후보를 검색하고 출처를 포함한 답변을 생성한다." "Python"
+            evaluation = component "Evaluation" "평가 질문별로 검색 후보의 적합성과 답변의 출처 근거성을 측정한다." "Python"
+        }
+
+        developer -> commandHandler "명령과 인자를 입력한다." "로컬 터미널"
+        commandHandler -> ingestion "데이터 구축을 실행한다." "프로세스 내 호출"
+        commandHandler -> evaluation "품질 평가를 실행한다." "프로세스 내 호출"
+        evaluation -> recommendation "평가 질문으로 검색과 추천을 실행한다." "프로세스 내 호출"
+        evaluation -> langfuse "평가 데이터셋을 조회하고 실험 결과를 기록한다." "Langfuse API"
+
+        ingestion -> unspecialty "상품 자료를 수집한다." "JSON over HTTPS"
+        ingestion -> snapshots "원본 스냅샷을 저장하고 조회한다." "File I/O"
+        ingestion -> products "상품과 출처를 저장하고 조회한다." "SQL"
+        ingestion -> search "검색 인덱스를 구축한다." "Weaviate API"
+        ingestion -> modelHub "검색 문서의 임베딩을 요청한다." "JSON over HTTPS"
+
+        recommendation -> products "상품과 출처를 조회한다." "SQL"
+        recommendation -> search "원두 후보를 검색한다." "Weaviate API"
+        recommendation -> modelHub "질문 임베딩과 답변 생성을 요청한다." "JSON over HTTPS"
+        recommendation -> langfuse "검색과 답변 생성 과정을 기록한다." "Langfuse API"
     }
 
     views {
@@ -114,6 +138,18 @@ workspace "Coffee Curator" "원두 추천과 품질 평가를 위한 시스템" 
             title "Coffee Curator — Whitebox Overall System"
             include *
             exclude homeBrewer->unspecialty
+            properties {
+                "structurizr.metadata" "false"
+            }
+        }
+
+        component cli "CLIApplication" {
+            title "Coffee Curator — CLI Application"
+            include developer commandHandler ingestion recommendation evaluation
+            include snapshots products search langfuse unspecialty modelHub
+            properties {
+                "structurizr.metadata" "false"
+            }
         }
 
         styles {
@@ -154,6 +190,13 @@ workspace "Coffee Curator" "원두 추천과 품질 평가를 위한 시스템" 
                 background #106B68
                 shape RoundedBox
                 description false
+                height 180
+            }
+            element "Component" {
+                background #106B68
+                shape Component
+                description false
+                width 420
                 height 180
             }
             element "Web UI" {

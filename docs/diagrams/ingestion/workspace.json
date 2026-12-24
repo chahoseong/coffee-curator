@@ -1,0 +1,404 @@
+{
+  "configuration" : {
+    "scope" : "SoftwareSystem"
+  },
+  "description" : "원두 자료 수집, 상품 정보 정제 및 검색 인덱스 구축에 필요한 구성 요소와 의존 관계",
+  "documentation" : { },
+  "id" : 1,
+  "lastModifiedAgent" : "structurizr/diagrams/904a40db-b820-4993-a03b-55b95a092598",
+  "lastModifiedDate" : "2026-12-24T02:56:01Z",
+  "lastModifiedUser" : "1132861403",
+  "model" : {
+    "softwareSystems" : [ {
+      "containers" : [ {
+        "components" : [ {
+          "description" : "전체 또는 개별 단계의 실행을 조정하고 실행 결과에 따라 후속 단계의 진행 여부를 결정한다.",
+          "documentation" : { },
+          "group" : "Ingestion",
+          "id" : "3",
+          "name" : "Ingestion Pipeline",
+          "properties" : {
+            "structurizr.dsl.identifier" : "pipeline"
+          },
+          "relationships" : [ {
+            "description" : "자료 수집을 실행한다.",
+            "destinationId" : "4",
+            "id" : "12",
+            "sourceId" : "3",
+            "tags" : "Relationship",
+            "technology" : "프로세스 내 호출"
+          }, {
+            "description" : "데이터 변환을 실행한다.",
+            "destinationId" : "5",
+            "id" : "13",
+            "sourceId" : "3",
+            "tags" : "Relationship",
+            "technology" : "프로세스 내 호출"
+          }, {
+            "description" : "인덱스 구축을 실행한다.",
+            "destinationId" : "6",
+            "id" : "14",
+            "sourceId" : "3",
+            "tags" : "Relationship",
+            "technology" : "프로세스 내 호출"
+          } ],
+          "tags" : "Element,Component,Pipeline",
+          "technology" : "Python"
+        }, {
+          "description" : "상품 카탈로그와 카탈로그가 참조하는 모든 카테고리의 상세 자료를 원본 스냅샷으로 보존한다.",
+          "documentation" : { },
+          "group" : "Ingestion",
+          "id" : "4",
+          "name" : "Collect",
+          "properties" : {
+            "structurizr.dsl.identifier" : "collect"
+          },
+          "relationships" : [ {
+            "description" : "상품 자료를 수집한다.",
+            "destinationId" : "10",
+            "id" : "15",
+            "sourceId" : "4",
+            "tags" : "Relationship",
+            "technology" : "JSON over HTTPS"
+          }, {
+            "description" : "원본 스냅샷을 저장한다.",
+            "destinationId" : "7",
+            "id" : "18",
+            "sourceId" : "4",
+            "tags" : "Relationship",
+            "technology" : "File I/O"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Python"
+        }, {
+          "description" : "원본 스냅샷에서 원두 상품을 선별하고 정제하여 출처와 함께 저장한다.",
+          "documentation" : { },
+          "group" : "Ingestion",
+          "id" : "5",
+          "name" : "Transform",
+          "properties" : {
+            "structurizr.dsl.identifier" : "transform"
+          },
+          "relationships" : [ {
+            "description" : "원본 스냅샷을 조회한다.",
+            "destinationId" : "7",
+            "id" : "20",
+            "sourceId" : "5",
+            "tags" : "Relationship",
+            "technology" : "File I/O"
+          }, {
+            "description" : "상품 정보와 출처를 저장한다.",
+            "destinationId" : "8",
+            "id" : "21",
+            "sourceId" : "5",
+            "tags" : "Relationship",
+            "technology" : "SQL"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Python"
+        }, {
+          "description" : "상품 정보로 검색 문서를 구성하고 임베딩을 생성하여 검색 인덱스를 구축한다.",
+          "documentation" : { },
+          "group" : "Ingestion",
+          "id" : "6",
+          "name" : "Index",
+          "properties" : {
+            "structurizr.dsl.identifier" : "index"
+          },
+          "relationships" : [ {
+            "description" : "상품 정보와 출처를 조회한다.",
+            "destinationId" : "8",
+            "id" : "23",
+            "sourceId" : "6",
+            "tags" : "Relationship",
+            "technology" : "SQL"
+          }, {
+            "description" : "검색 문서의 임베딩을 요청한다.",
+            "destinationId" : "11",
+            "id" : "24",
+            "sourceId" : "6",
+            "tags" : "Relationship",
+            "technology" : "JSON over HTTPS"
+          }, {
+            "description" : "검색 인덱스를 구축한다.",
+            "destinationId" : "9",
+            "id" : "27",
+            "sourceId" : "6",
+            "tags" : "Relationship",
+            "technology" : "Weaviate API"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Python"
+        } ],
+        "description" : "개발자의 요청에 따라 데이터 구축을 실행한다.",
+        "documentation" : { },
+        "id" : "2",
+        "name" : "CLI Application",
+        "properties" : {
+          "structurizr.dsl.identifier" : "cli"
+        },
+        "relationships" : [ {
+          "description" : "상품 자료를 수집한다.",
+          "destinationId" : "10",
+          "id" : "16",
+          "linkedRelationshipId" : "15",
+          "sourceId" : "2",
+          "technology" : "JSON over HTTPS"
+        }, {
+          "description" : "원본 스냅샷을 저장한다.",
+          "destinationId" : "7",
+          "id" : "19",
+          "linkedRelationshipId" : "18",
+          "sourceId" : "2",
+          "technology" : "File I/O"
+        }, {
+          "description" : "상품 정보와 출처를 저장한다.",
+          "destinationId" : "8",
+          "id" : "22",
+          "linkedRelationshipId" : "21",
+          "sourceId" : "2",
+          "technology" : "SQL"
+        }, {
+          "description" : "검색 문서의 임베딩을 요청한다.",
+          "destinationId" : "11",
+          "id" : "25",
+          "linkedRelationshipId" : "24",
+          "sourceId" : "2",
+          "technology" : "JSON over HTTPS"
+        }, {
+          "description" : "검색 인덱스를 구축한다.",
+          "destinationId" : "9",
+          "id" : "28",
+          "linkedRelationshipId" : "27",
+          "sourceId" : "2",
+          "technology" : "Weaviate API"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Python"
+      }, {
+        "description" : "원본 상품 자료를 수집 시점별로 보존한다.",
+        "documentation" : { },
+        "id" : "7",
+        "name" : "Snapshot Store",
+        "properties" : {
+          "structurizr.dsl.identifier" : "snapshots"
+        },
+        "tags" : "Element,Container,Snapshot",
+        "technology" : "File System Directory"
+      }, {
+        "description" : "정제된 상품 정보와 출처를 버전별로 관리한다.",
+        "documentation" : { },
+        "id" : "8",
+        "name" : "Product Database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "products"
+        },
+        "tags" : "Element,Container,Database",
+        "technology" : "PostgreSQL"
+      }, {
+        "description" : "검색 문서와 임베딩 벡터를 저장하고 상품 정보와의 연결을 유지한다.",
+        "documentation" : { },
+        "id" : "9",
+        "name" : "Vector Database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "vectors"
+        },
+        "tags" : "Element,Container,Database",
+        "technology" : "Weaviate"
+      } ],
+      "description" : "취향과 음용 조건에 맞는 원두를 추천한다.",
+      "documentation" : { },
+      "id" : "1",
+      "name" : "Coffee Curator",
+      "properties" : {
+        "structurizr.dsl.identifier" : "coffeeCurator"
+      },
+      "relationships" : [ {
+        "description" : "상품 자료를 수집한다.",
+        "destinationId" : "10",
+        "id" : "17",
+        "linkedRelationshipId" : "15",
+        "sourceId" : "1",
+        "technology" : "JSON over HTTPS"
+      }, {
+        "description" : "검색 문서의 임베딩을 요청한다.",
+        "destinationId" : "11",
+        "id" : "26",
+        "linkedRelationshipId" : "24",
+        "sourceId" : "1",
+        "technology" : "JSON over HTTPS"
+      } ],
+      "tags" : "Element,Software System"
+    }, {
+      "description" : "상품 카탈로그와 카테고리별 상세 자료를 제공한다.",
+      "documentation" : { },
+      "id" : "10",
+      "name" : "언스페셜티",
+      "properties" : {
+        "structurizr.dsl.identifier" : "unspecialty"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "검색 문서를 임베딩 벡터로 변환한다.",
+      "documentation" : { },
+      "id" : "11",
+      "name" : "Open AI Service Hub",
+      "properties" : {
+        "structurizr.dsl.identifier" : "modelHub"
+      },
+      "tags" : "Element,Software System,External"
+    } ]
+  },
+  "name" : "Coffee Curator — Ingestion",
+  "properties" : {
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.error" : "4",
+    "structurizr.inspection.warning" : "0",
+    "structurizr.dsl" : "d29ya3NwYWNlICJDb2ZmZWUgQ3VyYXRvciDigJQgSW5nZXN0aW9uIiAi7JuQ65GQIOyekOujjCDsiJjsp5EsIOyDge2SiCDsoJXrs7Qg7KCV7KCcIOuwjyDqsoDsg4kg7J24642x7IqkIOq1rOy2leyXkCDtlYTsmpTtlZwg6rWs7ISxIOyalOyGjOyZgCDsnZjsobQg6rSA6rOEIiB7CiAgICBtb2RlbCB7CiAgICAgICAgY29mZmVlQ3VyYXRvciA9IHNvZnR3YXJlU3lzdGVtICJDb2ZmZWUgQ3VyYXRvciIgIuy3qO2WpeqzvCDsnYzsmqkg7KGw6rG07JeQIOunnuuKlCDsm5DrkZDrpbwg7LaU7LKc7ZWc64ukLiIgewogICAgICAgICAgICBjbGkgPSBjb250YWluZXIgIkNMSSBBcHBsaWNhdGlvbiIgIuqwnOuwnOyekOydmCDsmpTssq3sl5Ag65Sw6528IOuNsOydtO2EsCDqtazstpXsnYQg7Iuk7ZaJ7ZWc64ukLiIgIlB5dGhvbiIgewogICAgICAgICAgICAgICAgZ3JvdXAgIkluZ2VzdGlvbiIgewogICAgICAgICAgICAgICAgICAgIHBpcGVsaW5lID0gY29tcG9uZW50ICJJbmdlc3Rpb24gUGlwZWxpbmUiICLsoITssrQg65iQ64qUIOqwnOuzhCDri6jqs4TsnZgg7Iuk7ZaJ7J2EIOyhsOygle2VmOqzoCDsi6Ttlokg6rKw6rO87JeQIOuUsOudvCDtm4Tsho0g64uo6rOE7J2YIOynhO2WiSDsl6zrtoDrpbwg6rKw7KCV7ZWc64ukLiIgIlB5dGhvbiIgewogICAgICAgICAgICAgICAgICAgICAgICB0YWdzICJQaXBlbGluZSIKICAgICAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICAgICAgY29sbGVjdCA9IGNvbXBvbmVudCAiQ29sbGVjdCIgIuyDge2SiCDsubTtg4jroZzqt7jsmYAg7Lm07YOI66Gc6re46rCAIOywuOyhsO2VmOuKlCDrqqjrk6Ag7Lm07YWM6rOg66as7J2YIOyDgeyEuCDsnpDro4zrpbwg7JuQ67O4IOyKpOuDheyDt+ycvOuhnCDrs7TsobTtlZzri6QuIiAiUHl0aG9uIgogICAgICAgICAgICAgICAgICAgIHRyYW5zZm9ybSA9IGNvbXBvbmVudCAiVHJhbnNmb3JtIiAi7JuQ67O4IOyKpOuDheyDt+yXkOyEnCDsm5DrkZAg7IOB7ZKI7J2EIOyEoOuzhO2VmOqzoCDsoJXsoJztlZjsl6wg7Lac7LKY7JmAIO2VqOq7mCDsoIDsnqXtlZzri6QuIiAiUHl0aG9uIgogICAgICAgICAgICAgICAgICAgIGluZGV4ID0gY29tcG9uZW50ICJJbmRleCIgIuyDge2SiCDsoJXrs7TroZwg6rKA7IOJIOusuOyEnOulvCDqtazshLHtlZjqs6Ag7J6E67Kg65Sp7J2EIOyDneyEse2VmOyXrCDqsoDsg4kg7J24642x7Iqk66W8IOq1rOy2le2VnOuLpC4iICJQeXRob24iCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgIH0KCiAgICAgICAgICAgIHNuYXBzaG90cyA9IGNvbnRhaW5lciAiU25hcHNob3QgU3RvcmUiICLsm5Drs7gg7IOB7ZKIIOyekOujjOulvCDsiJjsp5Eg7Iuc7KCQ67OE66GcIOuztOyhtO2VnOuLpC4iICJGaWxlIFN5c3RlbSBEaXJlY3RvcnkiIHsKICAgICAgICAgICAgICAgIHRhZ3MgIlNuYXBzaG90IgogICAgICAgICAgICB9CiAgICAgICAgICAgIHByb2R1Y3RzID0gY29udGFpbmVyICJQcm9kdWN0IERhdGFiYXNlIiAi7KCV7KCc65CcIOyDge2SiCDsoJXrs7TsmYAg7Lac7LKY66W8IOuyhOyghOuzhOuhnCDqtIDrpqztlZzri6QuIiAiUG9zdGdyZVNRTCIgewogICAgICAgICAgICAgICAgdGFncyAiRGF0YWJhc2UiCiAgICAgICAgICAgIH0KICAgICAgICAgICAgdmVjdG9ycyA9IGNvbnRhaW5lciAiVmVjdG9yIERhdGFiYXNlIiAi6rKA7IOJIOusuOyEnOyZgCDsnoTrsqDrlKkg67Kh7YSw66W8IOyggOyepe2VmOqzoCDsg4Htkogg7KCV67O07JmA7J2YIOyXsOqysOydhCDsnKDsp4DtlZzri6QuIiAiV2VhdmlhdGUiIHsKICAgICAgICAgICAgICAgIHRhZ3MgIkRhdGFiYXNlIgogICAgICAgICAgICB9CiAgICAgICAgfQoKICAgICAgICB1bnNwZWNpYWx0eSA9IHNvZnR3YXJlU3lzdGVtICLslrjsiqTtjpjshZzti7AiICLsg4Htkogg7Lm07YOI66Gc6re47JmAIOy5tO2FjOqzoOumrOuzhCDsg4HshLgg7J6Q66OM66W8IOygnOqzte2VnOuLpC4iIHsKICAgICAgICAgICAgdGFncyAiRXh0ZXJuYWwiCiAgICAgICAgfQogICAgICAgIG1vZGVsSHViID0gc29mdHdhcmVTeXN0ZW0gIk9wZW4gQUkgU2VydmljZSBIdWIiICLqsoDsg4kg66y47ISc66W8IOyehOuyoOuUqSDrsqHthLDroZwg67OA7ZmY7ZWc64ukLiIgewogICAgICAgICAgICB0YWdzICJFeHRlcm5hbCIKICAgICAgICB9CgogICAgICAgIHBpcGVsaW5lIC0+IGNvbGxlY3QgIuyekOujjCDsiJjsp5HsnYQg7Iuk7ZaJ7ZWc64ukLiIgIu2UhOuhnOyEuOyKpCDrgrQg7Zi47LacIgogICAgICAgIHBpcGVsaW5lIC0+IHRyYW5zZm9ybSAi642w7J207YSwIOuzgO2ZmOydhCDsi6TtlontlZzri6QuIiAi7ZSE66Gc7IS47IqkIOuCtCDtmLjstpwiCiAgICAgICAgcGlwZWxpbmUgLT4gaW5kZXggIuyduOuNseyKpCDqtazstpXsnYQg7Iuk7ZaJ7ZWc64ukLiIgIu2UhOuhnOyEuOyKpCDrgrQg7Zi47LacIgoKICAgICAgICBjb2xsZWN0IC0+IHVuc3BlY2lhbHR5ICLsg4Htkogg7J6Q66OM66W8IOyImOynke2VnOuLpC4iICJKU09OIG92ZXIgSFRUUFMiCiAgICAgICAgY29sbGVjdCAtPiBzbmFwc2hvdHMgIuybkOuzuCDsiqTrg4Xsg7fsnYQg7KCA7J6l7ZWc64ukLiIgIkZpbGUgSS9PIgogICAgICAgIHRyYW5zZm9ybSAtPiBzbmFwc2hvdHMgIuybkOuzuCDsiqTrg4Xsg7fsnYQg7KGw7ZqM7ZWc64ukLiIgIkZpbGUgSS9PIgogICAgICAgIHRyYW5zZm9ybSAtPiBwcm9kdWN0cyAi7IOB7ZKIIOygleuztOyZgCDstpzsspjrpbwg7KCA7J6l7ZWc64ukLiIgIlNRTCIKICAgICAgICBpbmRleCAtPiBwcm9kdWN0cyAi7IOB7ZKIIOygleuztOyZgCDstpzsspjrpbwg7KGw7ZqM7ZWc64ukLiIgIlNRTCIKICAgICAgICBpbmRleCAtPiBtb2RlbEh1YiAi6rKA7IOJIOusuOyEnOydmCDsnoTrsqDrlKnsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04gb3ZlciBIVFRQUyIKICAgICAgICBpbmRleCAtPiB2ZWN0b3JzICLqsoDsg4kg7J24642x7Iqk66W8IOq1rOy2le2VnOuLpC4iICJXZWF2aWF0ZSBBUEkiCiAgICB9CgogICAgdmlld3MgewogICAgICAgIGNvbXBvbmVudCBjbGkgIkluZ2VzdGlvbiIgewogICAgICAgICAgICB0aXRsZSAiQ29mZmVlIEN1cmF0b3Ig4oCUIEluZ2VzdGlvbiIKICAgICAgICAgICAgaW5jbHVkZSBwaXBlbGluZSBjb2xsZWN0IHRyYW5zZm9ybSBpbmRleAogICAgICAgICAgICBpbmNsdWRlIHNuYXBzaG90cyBwcm9kdWN0cyB2ZWN0b3JzIHVuc3BlY2lhbHR5IG1vZGVsSHViCiAgICAgICAgICAgIHByb3BlcnRpZXMgewogICAgICAgICAgICAgICAgInN0cnVjdHVyaXpyLm1ldGFkYXRhIiAiZmFsc2UiCiAgICAgICAgICAgIH0KICAgICAgICB9CgogICAgICAgIHN0eWxlcyB7CiAgICAgICAgICAgIGVsZW1lbnQgIkVsZW1lbnQiIHsKICAgICAgICAgICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgICAgICAgICAgIHdpZHRoIDM5MAogICAgICAgICAgICAgICAgaGVpZ2h0IDE4MAogICAgICAgICAgICAgICAgZm9udFNpemUgMjMKICAgICAgICAgICAgICAgIGRlc2NyaXB0aW9uIGZhbHNlCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiU29mdHdhcmUgU3lzdGVtIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBSb3VuZGVkQm94CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICMyMTQ0NUIKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJDb21wb25lbnQiIHsKICAgICAgICAgICAgICAgIHNoYXBlIENvbXBvbmVudAogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMTA2QjY4CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiUGlwZWxpbmUiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzIxNDQ1QgogICAgICAgICAgICAgICAgd2lkdGggNDYwCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiQ29udGFpbmVyIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBSb3VuZGVkQm94CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICMyNDU4NzkKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJTbmFwc2hvdCIgewogICAgICAgICAgICAgICAgc2hhcGUgRm9sZGVyCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRGF0YWJhc2UiIHsKICAgICAgICAgICAgICAgIHNoYXBlIEN5bGluZGVyCiAgICAgICAgICAgICAgICBoZWlnaHQgMjAwCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRXh0ZXJuYWwiIHsKICAgICAgICAgICAgICAgIHNoYXBlIFJvdW5kZWRCb3gKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzU4NjU3NQogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkdyb3VwIiB7CiAgICAgICAgICAgICAgICBjb2xvciAjMTA2QjY4CiAgICAgICAgICAgICAgICBzdHJva2UgIzEwNkI2OAogICAgICAgICAgICB9CiAgICAgICAgICAgIHJlbGF0aW9uc2hpcCAiUmVsYXRpb25zaGlwIiB7CiAgICAgICAgICAgICAgICBjb2xvciAjMzM0OTVBCiAgICAgICAgICAgICAgICBkYXNoZWQgZmFsc2UKICAgICAgICAgICAgICAgIHRoaWNrbmVzcyAzCiAgICAgICAgICAgICAgICB3aWR0aCAyNzAKICAgICAgICAgICAgICAgIGZvbnRTaXplIDI0CiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICB9CgogICAgY29uZmlndXJhdGlvbiB7CiAgICAgICAgc2NvcGUgc29mdHdhcmVTeXN0ZW0KICAgIH0KfQ=="
+  },
+  "views" : {
+    "componentViews" : [ {
+      "containerId" : "2",
+      "dimensions" : {
+        "height" : 2119,
+        "width" : 4215
+      },
+      "elements" : [ {
+        "id" : "3",
+        "x" : 1880,
+        "y" : 327
+      }, {
+        "id" : "4",
+        "x" : 1115,
+        "y" : 810
+      }, {
+        "id" : "5",
+        "x" : 1915,
+        "y" : 810
+      }, {
+        "id" : "6",
+        "x" : 2715,
+        "y" : 810
+      }, {
+        "id" : "7",
+        "x" : 1115,
+        "y" : 1577
+      }, {
+        "id" : "8",
+        "x" : 1915,
+        "y" : 1567
+      }, {
+        "id" : "9",
+        "x" : 2715,
+        "y" : 1567
+      }, {
+        "id" : "10",
+        "x" : 200,
+        "y" : 810
+      }, {
+        "id" : "11",
+        "x" : 3625,
+        "y" : 810
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "Ingestion",
+      "name" : "Component View: Coffee Curator - CLI Application",
+      "order" : 1,
+      "properties" : {
+        "structurizr.metadata" : "false"
+      },
+      "relationships" : [ {
+        "id" : "12",
+        "vertices" : [ {
+          "x" : 1310,
+          "y" : 417
+        } ]
+      }, {
+        "id" : "13"
+      }, {
+        "id" : "14",
+        "vertices" : [ {
+          "x" : 2910,
+          "y" : 417
+        } ]
+      }, {
+        "id" : "15",
+        "position" : 65
+      }, {
+        "id" : "18",
+        "position" : 61
+      }, {
+        "id" : "20",
+        "position" : 61
+      }, {
+        "id" : "21",
+        "position" : 61
+      }, {
+        "id" : "23",
+        "position" : 61
+      }, {
+        "id" : "24",
+        "position" : 65
+      }, {
+        "id" : "27",
+        "position" : 61
+      } ],
+      "title" : "Coffee Curator — Ingestion"
+    } ],
+    "configuration" : {
+      "lastSavedView" : "Ingestion",
+      "metadataSymbols" : "SquareBrackets",
+      "styles" : {
+        "elements" : [ {
+          "background" : "#106b68",
+          "shape" : "Component",
+          "tag" : "Component"
+        }, {
+          "background" : "#245879",
+          "shape" : "RoundedBox",
+          "tag" : "Container"
+        }, {
+          "height" : 200,
+          "shape" : "Cylinder",
+          "tag" : "Database"
+        }, {
+          "color" : "#ffffff",
+          "description" : false,
+          "fontSize" : 23,
+          "height" : 180,
+          "tag" : "Element",
+          "width" : 390
+        }, {
+          "background" : "#586575",
+          "shape" : "RoundedBox",
+          "tag" : "External"
+        }, {
+          "color" : "#106b68",
+          "stroke" : "#106b68",
+          "tag" : "Group"
+        }, {
+          "background" : "#21445b",
+          "tag" : "Pipeline",
+          "width" : 460
+        }, {
+          "shape" : "Folder",
+          "tag" : "Snapshot"
+        }, {
+          "background" : "#21445b",
+          "shape" : "RoundedBox",
+          "tag" : "Software System"
+        } ],
+        "relationships" : [ {
+          "color" : "#33495a",
+          "dashed" : false,
+          "fontSize" : 24,
+          "tag" : "Relationship",
+          "thickness" : 3,
+          "width" : 270
+        } ]
+      },
+      "terminology" : { }
+    }
+  }
+}

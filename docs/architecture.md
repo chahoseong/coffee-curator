@@ -109,8 +109,21 @@ Langfuse로 질문별 검색 결과와 생성 답변을 추적하고 실험 결�
 | CLI Application | 개발자가 웹 서버를 실행하지 않고도 데이터 구축과 품질 평가를 반복할 수 있도록 한다. | 원두 자료를 수집·정제하고 검색 인덱스를 구축한다. Backend API와 공유하는 추천 모듈의 검색 결과와 생성 답변을 평가한다. |
 | Snapshot Store | 외부 상품 자료가 변경되더라도 동일한 원본으로 데이터를 재처리하고 실험을 재현할 수 있도록 한다. | 수집한 상품 카탈로그와 상세 자료를 수집 시점별로 보존하고 제공한다. |
 | Product Database | 검색 전략이나 검색 문서 구성이 바뀌어도 답변 생성에 동일한 상품 정보와 출처를 사용할 수 있도록 한다. | 정제된 원두 상품 정보와 출처를 버전별로 저장하고 검색 인덱스에 대응하는 버전의 자료를 제공한다. |
-| Search Index | 사용자의 질문에 적합한 원두를 찾고 여러 검색 전략을 비교할 수 있도록 한다. | 검색 문서와 임베딩 벡터를 저장하고 키워드 검색, 벡터 검색 및 하이브리드 검색을 지원한다. |
+| Vector Database | 사용자의 질문에 적합한 원두를 찾고 여러 검색 전략을 비교할 수 있도록 한다. | 검색 문서와 임베딩 벡터를 저장하고 키워드 검색, 벡터 검색 및 하이브리드 검색을 지원한다. |
 | Langfuse | 개발자가 추천 과정의 문제를 분석하고 설계 변경에 따른 품질 변화를 비교할 수 있도록 한다. | 검색과 답변 생성 과정을 추적하고 평가 데이터셋과 실험 결과를 관리한다. |
+
+### 5.2 Level 2
+
+#### 5.2.1 Ingestion
+
+![CLI Application 내부의 Ingestion 구성 요소와 저장소 및 외부 시스템 간의 의존 관계](diagrams/ingestion/ingestion.png)
+
+| Building Block | 목적 | 책임 |
+| --- | --- | --- |
+| Ingestion Pipeline | 개발자가 데이터 구축 전 과정을 한 번에 실행하거나 필요한 단계만 실행할 수 있도록 한다. | 실행 요청에 따라 각 단계를 호출하고 실행 결과를 바탕으로 후속 단계의 진행 여부를 결정한다. |
+| Collect | 언스페셜티의 상품 자료가 바뀌어도 동일한 원본으로 데이터를 재처리하고 실험을 재현할 수 있도록 한다. | 상품 카탈로그와 카탈로그가 참조하는 모든 카테고리의 상세 자료를 수집해 하나의 원본 스냅샷으로 보존한다. |
+| Transform | 검색 전략이 바뀌어도 원두 상품 정보를 다시 정제하지 않고 재사용할 수 있도록 한다. | 원본 스냅샷에서 원두 상품을 선별하고 상품 정보를 도메인 모델에 맞게 정제해 출처와 함께 저장한다. |
+| Index | 동일한 상품 데이터로 여러 검색 전략을 실험하고 비교할 수 있도록 한다. | 정제된 상품 정보로 검색 문서를 구성하고 임베딩을 생성해 Vector Database에 검색 인덱스를 구축한다. |
 
 ## 6. Runtime View
 
@@ -123,44 +136,44 @@ sequenceDiagram
     actor Dev as 프로젝트 개발자
     participant I as Ingestion
     participant U as 언스페셜티
-    participant F as 파일 시스템
-    participant P as PostgreSQL
+    participant S as Snapshot Store
+    participant P as Product Database
     participant H as Open AI Service Hub
-    participant W as Weaviate
+    participant V as Vector Database
 
     Dev->>I: 전체 실행 요청
 
     rect rgba(70, 135, 190, 0.10)
-        Note over I,F: Collect
+        Note over I,S: Collect
         I->>U: 상품 카탈로그 요청
         U-->>I: 상품 카탈로그
         I->>U: 전체 카테고리의<br/>상세 자료 요청
         U-->>I: 카테고리별 상세 자료
-        I->>F: 카탈로그와 상세 자료를 원본 스냅샷으로 저장
+        I->>S: 카탈로그와 상세 자료를 원본 스냅샷으로 저장
     end
 
     rect rgba(30, 155, 125, 0.10)
         Note over I,P: Transform
-        I->>F: 원본 스냅샷 조회
-        F-->>I: 원본 상품 자료
+        I->>S: 원본 스냅샷 조회
+        S-->>I: 원본 상품 자료
         I->>I: 원두 선별 및 데이터 정제
         I->>P: 정제한 상품 정보와 출처 저장
     end
 
     rect rgba(215, 155, 55, 0.10)
-        Note over I,W: Index
+        Note over I,V: Index
         I->>P: 상품 정보와 출처 조회
         P-->>I: 정제한 상품 정보와 출처
         I->>I: 검색 문서 구성
         I->>H: 검색 문서의 임베딩 요청
         H-->>I: 임베딩 벡터
-        I->>W: 검색 문서와 임베딩 벡터 저장
+        I->>V: 검색 문서와 임베딩 벡터 저장
     end
 
     I-->>Dev: 실행 결과
 ```
 
-각 단계의 결과를 저장하므로 이전 단계의 결과를 사용해 특정 단계만 다시 실행할 수 있다. 예를 들어 임베딩 모델을 변경하면 PostgreSQL에 저장된 상품 정보와 출처를 사용해 **Index** 단계만 다시 실행한다.
+각 단계의 결과를 저장하므로 이전 단계의 결과를 사용해 특정 단계만 다시 실행할 수 있다. 예를 들어 임베딩 모델을 변경하면 Product Database에 저장된 상품 정보와 출처를 사용해 **Index** 단계만 다시 실행한다.
 
 ## 8. Crosscutting Concepts
 
