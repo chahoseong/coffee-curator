@@ -1,9 +1,8 @@
 {
   "configuration" : { },
-  "description" : "Coffee Curator와 웹 브라우저 및 외부 시스템 간의 통신 인터페이스",
+  "description" : "웹 브라우저와 로컬 터미널을 통한 Coffee Curator 접근 경로 및 외부 시스템과의 통신 인터페이스",
   "documentation" : { },
   "id" : 2,
-  "lastModifiedDate" : "2026-12-24T03:38:11Z",
   "model" : {
     "deploymentNodes" : [ {
       "environment" : "Local",
@@ -18,8 +17,8 @@
         },
         "relationships" : [ {
           "description" : "원두 추천을 요청한다.",
-          "destinationId" : "10",
-          "id" : "18",
+          "destinationId" : "11",
+          "id" : "19",
           "sourceId" : "8",
           "tags" : "Relationship",
           "technology" : "HTTP(S)"
@@ -35,6 +34,23 @@
     }, {
       "environment" : "Local",
       "id" : "9",
+      "infrastructureNodes" : [ {
+        "description" : "개발자가 명령줄에서 자료 수집과 품질 평가를 실행한다.",
+        "environment" : "Local",
+        "id" : "10",
+        "name" : "로컬 터미널",
+        "properties" : {
+          "structurizr.dsl.identifier" : "terminal"
+        },
+        "relationships" : [ {
+          "description" : "자료 수집과 품질 평가를 실행한다.",
+          "destinationId" : "11",
+          "id" : "20",
+          "sourceId" : "10",
+          "tags" : "Relationship"
+        } ],
+        "tags" : "Element,Infrastructure Node,TechnicalContext,Terminal"
+      } ],
       "instances" : "1",
       "name" : "Coffee Curator 실행 환경",
       "properties" : {
@@ -42,31 +58,31 @@
       },
       "softwareSystemInstances" : [ {
         "environment" : "Local",
-        "id" : "10",
+        "id" : "11",
         "instanceId" : 1,
         "properties" : {
           "structurizr.dsl.identifier" : "app"
         },
         "relationships" : [ {
           "description" : "원두 상품 정보를 조회한다.",
-          "destinationId" : "12",
-          "id" : "13",
+          "destinationId" : "13",
+          "id" : "14",
           "linkedRelationshipId" : "4",
-          "sourceId" : "10",
+          "sourceId" : "11",
           "technology" : "JSON/HTTPS"
         }, {
           "description" : "원두 자료와 질문의 임베딩을 요청한다.",
-          "destinationId" : "15",
-          "id" : "16",
+          "destinationId" : "16",
+          "id" : "17",
           "linkedRelationshipId" : "5",
-          "sourceId" : "10",
+          "sourceId" : "11",
           "technology" : "JSON/HTTPS"
         }, {
           "description" : "추천 답변 생성을 요청한다.",
-          "destinationId" : "15",
-          "id" : "17",
+          "destinationId" : "16",
+          "id" : "18",
           "linkedRelationshipId" : "6",
-          "sourceId" : "10",
+          "sourceId" : "11",
           "technology" : "JSON/HTTPS"
         } ],
         "softwareSystemId" : "1",
@@ -75,7 +91,7 @@
       "tags" : "Element,Deployment Node"
     }, {
       "environment" : "Local",
-      "id" : "11",
+      "id" : "12",
       "instances" : "1",
       "name" : "api.unspecialty.com",
       "properties" : {
@@ -83,7 +99,7 @@
       },
       "softwareSystemInstances" : [ {
         "environment" : "Local",
-        "id" : "12",
+        "id" : "13",
         "instanceId" : 1,
         "properties" : {
           "structurizr.dsl.identifier" : "catalog"
@@ -94,7 +110,7 @@
       "tags" : "Element,Deployment Node"
     }, {
       "environment" : "Local",
-      "id" : "14",
+      "id" : "15",
       "instances" : "1",
       "name" : "open.hasa.re.kr",
       "properties" : {
@@ -102,7 +118,7 @@
       },
       "softwareSystemInstances" : [ {
         "environment" : "Local",
-        "id" : "15",
+        "id" : "16",
         "instanceId" : 1,
         "properties" : {
           "structurizr.dsl.identifier" : "hub"
@@ -165,10 +181,10 @@
   },
   "name" : "Coffee Curator — Technical Context",
   "properties" : {
-    "structurizr.inspection.error" : "13",
-    "structurizr.dsl" : "d29ya3NwYWNlICJDb2ZmZWUgQ3VyYXRvciDigJQgVGVjaG5pY2FsIENvbnRleHQiICJDb2ZmZWUgQ3VyYXRvcuyZgCDsm7kg67iM65287Jqw7KCAIOuwjyDsmbjrtoAg7Iuc7Iqk7YWcIOqwhOydmCDthrXsi6Ag7J247YSw7Y6Y7J207IqkIiB7CiAgICBtb2RlbCB7CiAgICAgICAgY29mZmVlQ3VyYXRvciA9IHNvZnR3YXJlU3lzdGVtICJDb2ZmZWUgQ3VyYXRvciIgIuybkOuRkOulvCDstpTsspztlZjqs6Ag6re86rGw7JmAIOy2nOyymOulvCDsoJzsi5ztlZzri6QuIOqygOyDieqzvCDri7Xrs4DsnZgg7ZKI7KeIIO2PieqwgOulvCDsp4Dsm5DtlZzri6QuIgogICAgICAgIHVuc3BlY2lhbHR5ID0gc29mdHdhcmVTeXN0ZW0gIuyWuOyKpO2OmOyFnO2LsCIgIuybkOuRkCDsg4Htkogg7KCV67O066W8IOygnOqzte2VmOqzoCDsm5DrkZDrpbwg7YyQ66ek7ZWc64ukLiIgewogICAgICAgICAgICB0YWdzICJFeHRlcm5hbCIKICAgICAgICB9CiAgICAgICAgbW9kZWxIdWIgPSBzb2Z0d2FyZVN5c3RlbSAiT3BlbiBBSSBTZXJ2aWNlIEh1YiIgIu2FjeyKpO2KuOulvCDrsqHthLDroZwg67OA7ZmY7ZWY6rOgIOyniOusuOyXkCDrjIDtlZwg64u167OA7J2EIOyDneyEse2VnOuLpC4iIHsKICAgICAgICAgICAgdGFncyAiRXh0ZXJuYWwiCiAgICAgICAgfQoKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IHVuc3BlY2lhbHR5ICLsm5DrkZAg7IOB7ZKIIOygleuztOulvCDsobDtmoztlZzri6QuIiAiSlNPTi9IVFRQUyIKICAgICAgICBjb2ZmZWVDdXJhdG9yIC0+IG1vZGVsSHViICLsm5DrkZAg7J6Q66OM7JmAIOyniOusuOydmCDsnoTrsqDrlKnsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04vSFRUUFMiCiAgICAgICAgY29mZmVlQ3VyYXRvciAtPiBtb2RlbEh1YiAi7LaU7LKcIOuLteuzgCDsg53shLHsnYQg7JqU7LKt7ZWc64ukLiIgIkpTT04vSFRUUFMiCgogICAgICAgIGxvY2FsID0gZGVwbG95bWVudEVudmlyb25tZW50ICJMb2NhbCIgewogICAgICAgICAgICBkZXZpY2UgPSBkZXBsb3ltZW50Tm9kZSAi7IKs7Jqp7J6QIOq4sOq4sCIgewogICAgICAgICAgICAgICAgYnJvd3NlciA9IGluZnJhc3RydWN0dXJlTm9kZSAi7Ju5IOu4jOudvOyasOyggCIgIuyCrOyaqeyekOydmCDsp4jrrLjsnYQg7KCE64us7ZWY6rOgIOy2lOyynCDqsrDqs7zsmYAg7Lac7LKY66W8IO2RnOyLnO2VnOuLpC4iIHsKICAgICAgICAgICAgICAgICAgICB0YWdzICJUZWNobmljYWxDb250ZXh0IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgICAgIHJ1bnRpbWUgPSBkZXBsb3ltZW50Tm9kZSAiQ29mZmVlIEN1cmF0b3Ig7Iuk7ZaJIO2ZmOqyvSIgewogICAgICAgICAgICAgICAgYXBwID0gc29mdHdhcmVTeXN0ZW1JbnN0YW5jZSBjb2ZmZWVDdXJhdG9yIHsKICAgICAgICAgICAgICAgICAgICB0YWdzICJUZWNobmljYWxDb250ZXh0IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgICAgIHN0b3JlSG9zdCA9IGRlcGxveW1lbnROb2RlICJhcGkudW5zcGVjaWFsdHkuY29tIiB7CiAgICAgICAgICAgICAgICBjYXRhbG9nID0gc29mdHdhcmVTeXN0ZW1JbnN0YW5jZSB1bnNwZWNpYWx0eSB7CiAgICAgICAgICAgICAgICAgICAgdGFncyAiVGVjaG5pY2FsQ29udGV4dCIKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgICAgICBodWJIb3N0ID0gZGVwbG95bWVudE5vZGUgIm9wZW4uaGFzYS5yZS5rciIgewogICAgICAgICAgICAgICAgaHViID0gc29mdHdhcmVTeXN0ZW1JbnN0YW5jZSBtb2RlbEh1YiB7CiAgICAgICAgICAgICAgICAgICAgdGFncyAiVGVjaG5pY2FsQ29udGV4dCIKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQoKICAgICAgICAgICAgYnJvd3NlciAtPiBhcHAgIuybkOuRkCDstpTsspzsnYQg7JqU7LKt7ZWc64ukLiIgIkhUVFAoUykiCiAgICAgICAgfQogICAgfQoKICAgIHZpZXdzIHsKICAgICAgICBkZXBsb3ltZW50ICogbG9jYWwgIlRlY2huaWNhbENvbnRleHQiIHsKICAgICAgICAgICAgdGl0bGUgIkNvZmZlZSBDdXJhdG9yIOKAlCBUZWNobmljYWwgQ29udGV4dCIKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIHByb3BlcnRpZXMgewogICAgICAgICAgICAgICAgInN0cnVjdHVyaXpyLm1ldGFkYXRhIiAiZmFsc2UiCiAgICAgICAgICAgIH0KICAgICAgICB9CgogICAgICAgIHN0eWxlcyB7CiAgICAgICAgICAgIGVsZW1lbnQgIkluZnJhc3RydWN0dXJlIE5vZGUiIHsKICAgICAgICAgICAgICAgIHNoYXBlIFdlYkJyb3dzZXIKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzIxNDQ1QgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkRlcGxveW1lbnQgTm9kZSIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjRkZGRkZGCiAgICAgICAgICAgICAgICBjb2xvciAjMjE0NDVCCiAgICAgICAgICAgICAgICBzdHJva2UgIzgyOTZBMwogICAgICAgICAgICAgICAgc3Ryb2tlV2lkdGggMgogICAgICAgICAgICAgICAgZm9udFNpemUgMjIKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJFbGVtZW50IiB7CiAgICAgICAgICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgICAgICAgICAgICB3aWR0aCAzNzAKICAgICAgICAgICAgICAgIGhlaWdodCAyNjAKICAgICAgICAgICAgICAgIGZvbnRTaXplIDIzCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiU29mdHdhcmUgU3lzdGVtIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICMxMDZCNjgKICAgICAgICAgICAgICAgIHNoYXBlIFJvdW5kZWRCb3gKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJFeHRlcm5hbCIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjNTg2NTc1CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiVGVjaG5pY2FsQ29udGV4dCIgewogICAgICAgICAgICAgICAgZGVzY3JpcHRpb24gZmFsc2UKICAgICAgICAgICAgICAgIGhlaWdodCAxNzAKICAgICAgICAgICAgfQogICAgICAgICAgICByZWxhdGlvbnNoaXAgIlJlbGF0aW9uc2hpcCIgewogICAgICAgICAgICAgICAgY29sb3IgIzMzNDk1QQogICAgICAgICAgICAgICAgZGFzaGVkIGZhbHNlCiAgICAgICAgICAgICAgICB0aGlja25lc3MgMwogICAgICAgICAgICAgICAgd2lkdGggMjYwCiAgICAgICAgICAgICAgICBmb250U2l6ZSAyNAogICAgICAgICAgICB9CiAgICAgICAgfQogICAgfQp9",
-    "structurizr.inspection.info" : "0",
+    "structurizr.dsl" : "d29ya3NwYWNlICJDb2ZmZWUgQ3VyYXRvciDigJQgVGVjaG5pY2FsIENvbnRleHQiICLsm7kg67iM65287Jqw7KCA7JmAIOuhnOy7rCDthLDrr7jrhJDsnYQg7Ya17ZWcIENvZmZlZSBDdXJhdG9yIOygkeq3vCDqsr3roZwg67CPIOyZuOu2gCDsi5zsiqTthZzqs7zsnZgg7Ya17IugIOyduO2EsO2OmOydtOyKpCIgewogICAgbW9kZWwgewogICAgICAgIGNvZmZlZUN1cmF0b3IgPSBzb2Z0d2FyZVN5c3RlbSAiQ29mZmVlIEN1cmF0b3IiICLsm5DrkZDrpbwg7LaU7LKc7ZWY6rOgIOq3vOqxsOyZgCDstpzsspjrpbwg7KCc7Iuc7ZWc64ukLiDqsoDsg4nqs7wg64u167OA7J2YIO2SiOyniCDtj4nqsIDrpbwg7KeA7JuQ7ZWc64ukLiIKICAgICAgICB1bnNwZWNpYWx0eSA9IHNvZnR3YXJlU3lzdGVtICLslrjsiqTtjpjshZzti7AiICLsm5DrkZAg7IOB7ZKIIOygleuztOulvCDsoJzqs7XtlZjqs6Ag7JuQ65GQ66W8IO2MkOunpO2VnOuLpC4iIHsKICAgICAgICAgICAgdGFncyAiRXh0ZXJuYWwiCiAgICAgICAgfQogICAgICAgIG1vZGVsSHViID0gc29mdHdhcmVTeXN0ZW0gIk9wZW4gQUkgU2VydmljZSBIdWIiICLthY3siqTtirjrpbwg67Kh7YSw66GcIOuzgO2ZmO2VmOqzoCDsp4jrrLjsl5Ag64yA7ZWcIOuLteuzgOydhCDsg53shLHtlZzri6QuIiB7CiAgICAgICAgICAgIHRhZ3MgIkV4dGVybmFsIgogICAgICAgIH0KCiAgICAgICAgY29mZmVlQ3VyYXRvciAtPiB1bnNwZWNpYWx0eSAi7JuQ65GQIOyDge2SiCDsoJXrs7Trpbwg7KGw7ZqM7ZWc64ukLiIgIkpTT04vSFRUUFMiCiAgICAgICAgY29mZmVlQ3VyYXRvciAtPiBtb2RlbEh1YiAi7JuQ65GQIOyekOujjOyZgCDsp4jrrLjsnZgg7J6E67Kg65Sp7J2EIOyalOyyre2VnOuLpC4iICJKU09OL0hUVFBTIgogICAgICAgIGNvZmZlZUN1cmF0b3IgLT4gbW9kZWxIdWIgIuy2lOyynCDri7Xrs4Ag7IOd7ISx7J2EIOyalOyyre2VnOuLpC4iICJKU09OL0hUVFBTIgoKICAgICAgICBsb2NhbCA9IGRlcGxveW1lbnRFbnZpcm9ubWVudCAiTG9jYWwiIHsKICAgICAgICAgICAgZGV2aWNlID0gZGVwbG95bWVudE5vZGUgIuyCrOyaqeyekCDquLDquLAiIHsKICAgICAgICAgICAgICAgIGJyb3dzZXIgPSBpbmZyYXN0cnVjdHVyZU5vZGUgIuybuSDruIzrnbzsmrDsoIAiICLsgqzsmqnsnpDsnZgg7KeI66y47J2EIOyghOuLrO2VmOqzoCDstpTsspwg6rKw6rO87JmAIOy2nOyymOulvCDtkZzsi5ztlZzri6QuIiB7CiAgICAgICAgICAgICAgICAgICAgdGFncyAiVGVjaG5pY2FsQ29udGV4dCIKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgICAgICBydW50aW1lID0gZGVwbG95bWVudE5vZGUgIkNvZmZlZSBDdXJhdG9yIOyLpO2WiSDtmZjqsr0iIHsKICAgICAgICAgICAgICAgIHRlcm1pbmFsID0gaW5mcmFzdHJ1Y3R1cmVOb2RlICLroZzsu6wg7YSw66+464SQIiAi6rCc67Cc7J6Q6rCAIOuqheugueykhOyXkOyEnCDsnpDro4wg7IiY7KeR6rO8IO2SiOyniCDtj4nqsIDrpbwg7Iuk7ZaJ7ZWc64ukLiIgewogICAgICAgICAgICAgICAgICAgIHRhZ3MgIlRlY2huaWNhbENvbnRleHQsVGVybWluYWwiCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICBhcHAgPSBzb2Z0d2FyZVN5c3RlbUluc3RhbmNlIGNvZmZlZUN1cmF0b3IgewogICAgICAgICAgICAgICAgICAgIHRhZ3MgIlRlY2huaWNhbENvbnRleHQiCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgIH0KICAgICAgICAgICAgc3RvcmVIb3N0ID0gZGVwbG95bWVudE5vZGUgImFwaS51bnNwZWNpYWx0eS5jb20iIHsKICAgICAgICAgICAgICAgIGNhdGFsb2cgPSBzb2Z0d2FyZVN5c3RlbUluc3RhbmNlIHVuc3BlY2lhbHR5IHsKICAgICAgICAgICAgICAgICAgICB0YWdzICJUZWNobmljYWxDb250ZXh0IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgICAgIGh1Ykhvc3QgPSBkZXBsb3ltZW50Tm9kZSAib3Blbi5oYXNhLnJlLmtyIiB7CiAgICAgICAgICAgICAgICBodWIgPSBzb2Z0d2FyZVN5c3RlbUluc3RhbmNlIG1vZGVsSHViIHsKICAgICAgICAgICAgICAgICAgICB0YWdzICJUZWNobmljYWxDb250ZXh0IgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CgogICAgICAgICAgICBicm93c2VyIC0+IGFwcCAi7JuQ65GQIOy2lOyynOydhCDsmpTssq3tlZzri6QuIiAiSFRUUChTKSIKICAgICAgICAgICAgdGVybWluYWwgLT4gYXBwICLsnpDro4wg7IiY7KeR6rO8IO2SiOyniCDtj4nqsIDrpbwg7Iuk7ZaJ7ZWc64ukLiIKICAgICAgICB9CiAgICB9CgogICAgdmlld3MgewogICAgICAgIGRlcGxveW1lbnQgKiBsb2NhbCAiVGVjaG5pY2FsQ29udGV4dCIgewogICAgICAgICAgICB0aXRsZSAiQ29mZmVlIEN1cmF0b3Ig4oCUIFRlY2huaWNhbCBDb250ZXh0IgogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgcHJvcGVydGllcyB7CiAgICAgICAgICAgICAgICAic3RydWN0dXJpenIubWV0YWRhdGEiICJmYWxzZSIKICAgICAgICAgICAgfQogICAgICAgIH0KCiAgICAgICAgc3R5bGVzIHsKICAgICAgICAgICAgZWxlbWVudCAiSW5mcmFzdHJ1Y3R1cmUgTm9kZSIgewogICAgICAgICAgICAgICAgc2hhcGUgV2ViQnJvd3NlcgogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMjE0NDVCCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiVGVybWluYWwiIHsKICAgICAgICAgICAgICAgIHNoYXBlIFRlcm1pbmFsCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRGVwbG95bWVudCBOb2RlIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICNGRkZGRkYKICAgICAgICAgICAgICAgIGNvbG9yICMyMTQ0NUIKICAgICAgICAgICAgICAgIHN0cm9rZSAjODI5NkEzCiAgICAgICAgICAgICAgICBzdHJva2VXaWR0aCAyCiAgICAgICAgICAgICAgICBmb250U2l6ZSAyMgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkVsZW1lbnQiIHsKICAgICAgICAgICAgICAgIGNvbG9yICNmZmZmZmYKICAgICAgICAgICAgICAgIHdpZHRoIDM3MAogICAgICAgICAgICAgICAgaGVpZ2h0IDI2MAogICAgICAgICAgICAgICAgZm9udFNpemUgMjMKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJTb2Z0d2FyZSBTeXN0ZW0iIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzEwNkI2OAogICAgICAgICAgICAgICAgc2hhcGUgUm91bmRlZEJveAogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkV4dGVybmFsIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICM1ODY1NzUKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJUZWNobmljYWxDb250ZXh0IiB7CiAgICAgICAgICAgICAgICBkZXNjcmlwdGlvbiBmYWxzZQogICAgICAgICAgICAgICAgaGVpZ2h0IDE3MAogICAgICAgICAgICB9CiAgICAgICAgICAgIHJlbGF0aW9uc2hpcCAiUmVsYXRpb25zaGlwIiB7CiAgICAgICAgICAgICAgICBjb2xvciAjMzM0OTVBCiAgICAgICAgICAgICAgICBkYXNoZWQgZmFsc2UKICAgICAgICAgICAgICAgIHRoaWNrbmVzcyAzCiAgICAgICAgICAgICAgICB3aWR0aCAyNjAKICAgICAgICAgICAgICAgIGZvbnRTaXplIDI0CiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICB9Cn0=",
+    "structurizr.inspection.error" : "15",
     "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.info" : "0",
     "structurizr.inspection.warning" : "0"
   },
   "views" : {
@@ -202,6 +218,9 @@
           "description" : false,
           "height" : 170,
           "tag" : "TechnicalContext"
+        }, {
+          "shape" : "Terminal",
+          "tag" : "Terminal"
         } ],
         "relationships" : [ {
           "color" : "#33495a",
@@ -216,41 +235,45 @@
     },
     "deploymentViews" : [ {
       "dimensions" : {
-        "height" : 1000,
+        "height" : 1100,
         "width" : 2220
       },
       "elements" : [ {
         "id" : "7",
         "x" : 85,
-        "y" : 315
+        "y" : 480
       }, {
         "id" : "8",
         "x" : 110,
-        "y" : 340
+        "y" : 505
       }, {
         "id" : "9",
         "x" : 845,
-        "y" : 315
+        "y" : 65
       }, {
         "id" : "10",
         "x" : 870,
-        "y" : 340
+        "y" : 90
       }, {
         "id" : "11",
-        "x" : 1715,
-        "y" : 45
+        "x" : 870,
+        "y" : 505
       }, {
         "id" : "12",
-        "x" : 1740,
-        "y" : 70
-      }, {
-        "id" : "14",
         "x" : 1715,
-        "y" : 605
+        "y" : 65
+      }, {
+        "id" : "13",
+        "x" : 1740,
+        "y" : 90
       }, {
         "id" : "15",
+        "x" : 1715,
+        "y" : 700
+      }, {
+        "id" : "16",
         "x" : 1740,
-        "y" : 630
+        "y" : 725
       } ],
       "environment" : "Local",
       "key" : "TechnicalContext",
@@ -260,37 +283,42 @@
         "structurizr.metadata" : "false"
       },
       "relationships" : [ {
-        "id" : "13",
+        "id" : "14",
         "position" : 61,
         "vertices" : [ {
+          "x" : 1225,
+          "y" : 500
+        }, {
           "x" : 1340,
-          "y" : 155
+          "y" : 175
         }, {
           "x" : 1640,
-          "y" : 155
-        } ]
-      }, {
-        "id" : "16",
-        "position" : 43,
-        "vertices" : [ {
-          "x" : 1330,
-          "y" : 425
-        }, {
-          "x" : 1640,
-          "y" : 425
+          "y" : 175
         } ]
       }, {
         "id" : "17",
+        "position" : 41,
+        "vertices" : [ {
+          "x" : 1330,
+          "y" : 590
+        }, {
+          "x" : 1640,
+          "y" : 590
+        } ]
+      }, {
+        "id" : "18",
         "position" : 65,
         "vertices" : [ {
           "x" : 1225,
-          "y" : 515
+          "y" : 680
         }, {
           "x" : 1340,
-          "y" : 715
+          "y" : 810
         } ]
       }, {
-        "id" : "18"
+        "id" : "19"
+      }, {
+        "id" : "20"
       } ],
       "title" : "Coffee Curator — Technical Context"
     } ]
