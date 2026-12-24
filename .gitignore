@@ -75,6 +75,9 @@ docs/_build/
 # Structurizr Local logs and search index
 docs/diagrams/**/.structurizr/
 
+# Local Unspecialty source snapshots
+/data/unspecialty/snapshots/
+
 # PyBuilder
 .pybuilder/
 target/

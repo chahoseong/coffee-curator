@@ -1,0 +1,8 @@
+{
+  "generatedAt": "2026-12-24T06:22:38.965Z",
+  "category": "blend",
+  "products": [
+    {"productNo": 101, "name": "하우스 블렌드", "referenceImage": {"url": "https://images.example.test/blend.png"}},
+    {"productNo": 102, "name": "고소한 블렌드", "detail": {"story": "원문 첫 단락\n\n두 번째 단락"}}
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-24T06:23:49.794Z",
+  "sources": [
+    {
+      "productNo": 101,
+      "pageUrl": "https://unspecialty.com/product/detail.html?product_no=101",
+      "categories": [
+        {"slug": "blend", "count": 1, "file": "https://api.unspecialty.com/ai/products/blend.json"},
+        {"slug": "single-origin", "count": 1, "file": "https://api.unspecialty.com/ai/products/single-origin.json"}
+      ]
+    },
+    {
+      "productNo": 102,
+      "categories": [
+        {"slug": "blend", "count": 1, "file": "https://api.unspecialty.com/ai/products/blend.json"}
+      ]
+    }
+  ]
+}
