@@ -52,7 +52,7 @@
 
 ### 3.1 Business Context
 
-![Coffee Curator Business Context](diagrams/business-context.png)
+![Coffee Curator Business Context](diagrams/1-business-context/business-context.png)
 
 **홈브루잉 사용자**<br>
 사용자는 원하는 맛과 마실 음료 또는 추출 방식을 자연어로 설명한다. Coffee Curator는 조건에 맞는 원두 후보와 각 원두의 추천 이유를 출처와 함께 제시한다. 사용자는 후보별 특성을 비교해 자신의 취향에 맞는 원두를 선택한다.
@@ -65,7 +65,7 @@
 
 ### 3.2 Technical Context
 
-![Coffee Curator Technical Context](diagrams/technical-context.png)
+![Coffee Curator Technical Context](diagrams/2-technical-context/technical-context.png)
 
 개발자는 Coffee Curator가 실행되는 PC에서 명령줄 인터페이스(CLI)로 원두 자료를 수집하고 품질 평가를 실행한다.
 
@@ -100,7 +100,7 @@ Langfuse로 질문별 검색 결과와 생성 답변을 추적하고 실험 결�
 
 ### 5.1 Whitebox Overall System
 
-![Coffee Curator의 애플리케이션과 데이터 저장소, Langfuse 및 외부 시스템 간의 관계](diagrams/whitebox-overall-system.png)
+![Whitebox Overall System](diagrams/3-whitebox-overall-system/whitebox-overall-system.png)
 
 | Building Block | 목적 | 책임 |
 | --- | --- | --- |
@@ -116,7 +116,7 @@ Langfuse로 질문별 검색 결과와 생성 답변을 추적하고 실험 결�
 
 #### 5.2.1 Ingestion
 
-![CLI Application 내부의 Ingestion 구성 요소와 저장소 및 외부 시스템 간의 의존 관계](diagrams/ingestion/ingestion.png)
+![Ingestion](diagrams/4-ingestion/ingestion.png)
 
 | Building Block | 목적 | 책임 |
 | --- | --- | --- |

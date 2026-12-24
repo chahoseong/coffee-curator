@@ -1,0 +1,209 @@
+{
+  "configuration" : { },
+  "description" : "원두 추천과 자료 수집, 품질 평가에 참여하는 사용자와 외부 시스템",
+  "documentation" : { },
+  "id" : 1,
+  "lastModifiedDate" : "2026-12-24T03:38:11Z",
+  "model" : {
+    "people" : [ {
+      "description" : "취향과 마실 음료 또는 추출 방식에 맞는 원두를 고른다.",
+      "id" : "1",
+      "name" : "홈브루잉 사용자",
+      "properties" : {
+        "structurizr.dsl.identifier" : "homeBrewer"
+      },
+      "relationships" : [ {
+        "description" : "원하는 맛과 마실 음료 또는 추출 방식을 알려준다.",
+        "destinationId" : "3",
+        "id" : "5",
+        "sourceId" : "1",
+        "tags" : "Relationship"
+      }, {
+        "description" : "현재 가격과 재고를 확인하고 원두를 구매한다.",
+        "destinationId" : "4",
+        "id" : "10",
+        "sourceId" : "1",
+        "tags" : "Relationship,Purchase"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "원두 자료를 관리하고 검색과 답변의 품질을 평가한다.",
+      "id" : "2",
+      "name" : "프로젝트 개발자",
+      "properties" : {
+        "structurizr.dsl.identifier" : "developer"
+      },
+      "relationships" : [ {
+        "description" : "자료 수집과 품질 평가를 실행한다.",
+        "destinationId" : "3",
+        "id" : "7",
+        "sourceId" : "2",
+        "tags" : "Relationship"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "description" : "원두를 추천하고 근거와 출처를 제시한다. 검색과 답변의 품질 평가를 지원한다.",
+      "documentation" : { },
+      "id" : "3",
+      "name" : "Coffee Curator",
+      "properties" : {
+        "structurizr.dsl.identifier" : "coffeeCurator"
+      },
+      "relationships" : [ {
+        "description" : "원두 후보와 비교 근거, 출처를 제공한다.",
+        "destinationId" : "1",
+        "id" : "6",
+        "sourceId" : "3",
+        "tags" : "Relationship"
+      }, {
+        "description" : "수집한 자료와 질문별 검색 결과, 답변을 보여준다.",
+        "destinationId" : "2",
+        "id" : "8",
+        "sourceId" : "3",
+        "tags" : "Relationship"
+      } ],
+      "tags" : "Element,Software System"
+    }, {
+      "description" : "원두 상품 정보를 제공하고 원두를 판매한다.",
+      "documentation" : { },
+      "id" : "4",
+      "name" : "언스페셜티",
+      "properties" : {
+        "structurizr.dsl.identifier" : "unspecialty"
+      },
+      "relationships" : [ {
+        "description" : "원두 상품 정보를 제공한다.",
+        "destinationId" : "3",
+        "id" : "9",
+        "sourceId" : "4",
+        "tags" : "Relationship"
+      } ],
+      "tags" : "Element,Software System,External"
+    } ]
+  },
+  "name" : "Coffee Curator — Business Context",
+  "properties" : {
+    "structurizr.inspection.error" : "7",
+    "structurizr.dsl" : "d29ya3NwYWNlICJDb2ZmZWUgQ3VyYXRvciDigJQgQnVzaW5lc3MgQ29udGV4dCIgIuybkOuRkCDstpTsspzqs7wg7J6Q66OMIOyImOynkSwg7ZKI7KeIIO2PieqwgOyXkCDssLjsl6ztlZjripQg7IKs7Jqp7J6Q7JmAIOyZuOu2gCDsi5zsiqTthZwiIHsKICAgIG1vZGVsIHsKICAgICAgICBob21lQnJld2VyID0gcGVyc29uICLtmYjruIzro6jsnokg7IKs7Jqp7J6QIiAi7Leo7Zal6rO8IOuniOyLpCDsnYzro4wg65iQ64qUIOy2lOy2nCDrsKnsi53sl5Ag66ee64qUIOybkOuRkOulvCDqs6Drpbjri6QuIgogICAgICAgIGRldmVsb3BlciA9IHBlcnNvbiAi7ZSE66Gc7KCd7Yq4IOqwnOuwnOyekCIgIuybkOuRkCDsnpDro4zrpbwg6rSA66as7ZWY6rOgIOqygOyDieqzvCDri7Xrs4DsnZgg7ZKI7KeI7J2EIO2PieqwgO2VnOuLpC4iCgogICAgICAgIGNvZmZlZUN1cmF0b3IgPSBzb2Z0d2FyZVN5c3RlbSAiQ29mZmVlIEN1cmF0b3IiICLsm5DrkZDrpbwg7LaU7LKc7ZWY6rOgIOq3vOqxsOyZgCDstpzsspjrpbwg7KCc7Iuc7ZWc64ukLiDqsoDsg4nqs7wg64u167OA7J2YIO2SiOyniCDtj4nqsIDrpbwg7KeA7JuQ7ZWc64ukLiIKICAgICAgICB1bnNwZWNpYWx0eSA9IHNvZnR3YXJlU3lzdGVtICLslrjsiqTtjpjshZzti7AiICLsm5DrkZAg7IOB7ZKIIOygleuztOulvCDsoJzqs7XtlZjqs6Ag7JuQ65GQ66W8IO2MkOunpO2VnOuLpC4iIHsKICAgICAgICAgICAgdGFncyAiRXh0ZXJuYWwiCiAgICAgICAgfQoKICAgICAgICBob21lQnJld2VyIC0+IGNvZmZlZUN1cmF0b3IgIuybkO2VmOuKlCDrp5vqs7wg66eI7IukIOydjOujjCDrmJDripQg7LaU7LacIOuwqeyLneydhCDslYzroKTspIDri6QuIgogICAgICAgIGNvZmZlZUN1cmF0b3IgLT4gaG9tZUJyZXdlciAi7JuQ65GQIO2bhOuztOyZgCDruYTqtZAg6re86rGwLCDstpzsspjrpbwg7KCc6rO17ZWc64ukLiIKCiAgICAgICAgZGV2ZWxvcGVyIC0+IGNvZmZlZUN1cmF0b3IgIuyekOujjCDsiJjsp5Hqs7wg7ZKI7KeIIO2PieqwgOulvCDsi6TtlontlZzri6QuIgogICAgICAgIGNvZmZlZUN1cmF0b3IgLT4gZGV2ZWxvcGVyICLsiJjsp5HtlZwg7J6Q66OM7JmAIOyniOusuOuzhCDqsoDsg4kg6rKw6rO8LCDri7Xrs4DsnYQg67O07Jes7KSA64ukLiIKCiAgICAgICAgdW5zcGVjaWFsdHkgLT4gY29mZmVlQ3VyYXRvciAi7JuQ65GQIOyDge2SiCDsoJXrs7Trpbwg7KCc6rO17ZWc64ukLiIKICAgICAgICBob21lQnJld2VyIC0+IHVuc3BlY2lhbHR5ICLtmITsnqwg6rCA6rKp6rO8IOyerOqzoOulvCDtmZXsnbjtlZjqs6Ag7JuQ65GQ66W8IOq1rOunpO2VnOuLpC4iIHsKICAgICAgICAgICAgdGFncyAiUHVyY2hhc2UiCiAgICAgICAgfQogICAgfQoKICAgIHZpZXdzIHsKICAgICAgICBzeXN0ZW1Db250ZXh0IGNvZmZlZUN1cmF0b3IgIkJ1c2luZXNzQ29udGV4dCIgewogICAgICAgICAgICB0aXRsZSAiQ29mZmVlIEN1cmF0b3Ig4oCUIEJ1c2luZXNzIENvbnRleHQiCiAgICAgICAgICAgIGluY2x1ZGUgaG9tZUJyZXdlciBkZXZlbG9wZXIgdW5zcGVjaWFsdHkKICAgICAgICAgICAgcHJvcGVydGllcyB7CiAgICAgICAgICAgICAgICAic3RydWN0dXJpenIubWV0YWRhdGEiICJmYWxzZSIKICAgICAgICAgICAgfQogICAgICAgIH0KCiAgICAgICAgc3R5bGVzIHsKICAgICAgICAgICAgZWxlbWVudCAiRWxlbWVudCIgewogICAgICAgICAgICAgICAgY29sb3IgI2ZmZmZmZgogICAgICAgICAgICAgICAgd2lkdGggMzcwCiAgICAgICAgICAgICAgICBoZWlnaHQgMjYwCiAgICAgICAgICAgICAgICBmb250U2l6ZSAyMwogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlBlcnNvbiIgewogICAgICAgICAgICAgICAgc2hhcGUgUGVyc29uCiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICMyMTQ0NUIKICAgICAgICAgICAgICAgIGhlaWdodCAzMzAKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJTb2Z0d2FyZSBTeXN0ZW0iIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzEwNkI2OAogICAgICAgICAgICAgICAgc2hhcGUgUm91bmRlZEJveAogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkV4dGVybmFsIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICM1ODY1NzUKICAgICAgICAgICAgfQogICAgICAgICAgICByZWxhdGlvbnNoaXAgIlJlbGF0aW9uc2hpcCIgewogICAgICAgICAgICAgICAgY29sb3IgIzMzNDk1QQogICAgICAgICAgICAgICAgZGFzaGVkIGZhbHNlCiAgICAgICAgICAgICAgICB0aGlja25lc3MgMwogICAgICAgICAgICAgICAgd2lkdGggMjYwCiAgICAgICAgICAgICAgICBmb250U2l6ZSAyNAogICAgICAgICAgICB9CiAgICAgICAgICAgIHJlbGF0aW9uc2hpcCAiUHVyY2hhc2UiIHsKICAgICAgICAgICAgICAgIGRhc2hlZCB0cnVlCiAgICAgICAgICAgICAgICBjb2xvciAjNTg2NTc1CiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICB9Cn0=",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "configuration" : {
+      "styles" : {
+        "elements" : [ {
+          "color" : "#ffffff",
+          "fontSize" : 23,
+          "height" : 260,
+          "tag" : "Element",
+          "width" : 370
+        }, {
+          "background" : "#586575",
+          "tag" : "External"
+        }, {
+          "background" : "#21445b",
+          "height" : 330,
+          "shape" : "Person",
+          "tag" : "Person"
+        }, {
+          "background" : "#106b68",
+          "shape" : "RoundedBox",
+          "tag" : "Software System"
+        } ],
+        "relationships" : [ {
+          "color" : "#586575",
+          "dashed" : true,
+          "tag" : "Purchase"
+        }, {
+          "color" : "#33495a",
+          "dashed" : false,
+          "fontSize" : 24,
+          "tag" : "Relationship",
+          "thickness" : 3,
+          "width" : 260
+        } ]
+      },
+      "terminology" : { }
+    },
+    "systemContextViews" : [ {
+      "dimensions" : {
+        "height" : 1205,
+        "width" : 2240
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 200,
+        "y" : 177
+      }, {
+        "id" : "2",
+        "x" : 1670,
+        "y" : 177
+      }, {
+        "id" : "3",
+        "x" : 935,
+        "y" : 307
+      }, {
+        "id" : "4",
+        "x" : 935,
+        "y" : 722
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "BusinessContext",
+      "name" : "System Context View: Coffee Curator",
+      "order" : 1,
+      "properties" : {
+        "structurizr.metadata" : "false"
+      },
+      "relationships" : [ {
+        "id" : "10",
+        "position" : 70,
+        "vertices" : [ {
+          "x" : 385,
+          "y" : 852
+        } ]
+      }, {
+        "id" : "5",
+        "vertices" : [ {
+          "x" : 610,
+          "y" : 353
+        }, {
+          "x" : 895,
+          "y" : 353
+        } ]
+      }, {
+        "id" : "6",
+        "vertices" : [ {
+          "x" : 895,
+          "y" : 513
+        }, {
+          "x" : 610,
+          "y" : 513
+        } ]
+      }, {
+        "id" : "7",
+        "vertices" : [ {
+          "x" : 1630,
+          "y" : 353
+        }, {
+          "x" : 1345,
+          "y" : 353
+        } ]
+      }, {
+        "id" : "8",
+        "vertices" : [ {
+          "x" : 1345,
+          "y" : 513
+        }, {
+          "x" : 1630,
+          "y" : 513
+        } ]
+      }, {
+        "id" : "9"
+      } ],
+      "softwareSystemId" : "3",
+      "title" : "Coffee Curator — Business Context"
+    } ]
+  }
+}

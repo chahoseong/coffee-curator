@@ -2,6 +2,8 @@ services:
   structurizr:
     image: structurizr/structurizr:2026.09.19-noble
     command: [local]
+    environment:
+      STRUCTURIZR_WORKSPACES: "*"
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

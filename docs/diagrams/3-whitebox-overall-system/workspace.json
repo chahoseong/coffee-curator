@@ -1,0 +1,425 @@
+{
+  "configuration" : { },
+  "description" : "Coffee Curator의 애플리케이션, 데이터 저장소 및 외부 시스템 간의 관계",
+  "documentation" : { },
+  "id" : 3,
+  "lastModifiedDate" : "2026-12-24T03:38:11Z",
+  "model" : {
+    "people" : [ {
+      "description" : "취향과 마실 음료 또는 추출 방식에 맞는 원두를 고른다.",
+      "id" : "1",
+      "name" : "홈브루잉 사용자",
+      "properties" : {
+        "structurizr.dsl.identifier" : "homeBrewer"
+      },
+      "relationships" : [ {
+        "description" : "원두 추천을 요청한다.",
+        "destinationId" : "4",
+        "id" : "13",
+        "sourceId" : "1",
+        "tags" : "Relationship",
+        "technology" : "웹 브라우저"
+      }, {
+        "description" : "원두 추천을 요청한다.",
+        "destinationId" : "3",
+        "id" : "14",
+        "linkedRelationshipId" : "13",
+        "sourceId" : "1",
+        "technology" : "웹 브라우저"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "원두 자료를 관리하고 검색과 답변의 품질을 평가한다.",
+      "id" : "2",
+      "name" : "프로젝트 개발자",
+      "properties" : {
+        "structurizr.dsl.identifier" : "developer"
+      },
+      "relationships" : [ {
+        "description" : "데이터 구축과 평가를 실행한다.",
+        "destinationId" : "6",
+        "id" : "15",
+        "sourceId" : "2",
+        "tags" : "Relationship",
+        "technology" : "로컬 터미널"
+      }, {
+        "description" : "데이터 구축과 평가를 실행한다.",
+        "destinationId" : "3",
+        "id" : "16",
+        "linkedRelationshipId" : "15",
+        "sourceId" : "2",
+        "technology" : "로컬 터미널"
+      } ],
+      "tags" : "Element,Person"
+    } ],
+    "softwareSystems" : [ {
+      "containers" : [ {
+        "description" : "사용자의 질문을 받고 원두 후보와 추천 근거를 표시한다.",
+        "documentation" : { },
+        "id" : "4",
+        "name" : "Web UI",
+        "properties" : {
+          "structurizr.dsl.identifier" : "webUI"
+        },
+        "relationships" : [ {
+          "description" : "원두 추천을 요청한다.",
+          "destinationId" : "5",
+          "id" : "17",
+          "sourceId" : "4",
+          "tags" : "Relationship",
+          "technology" : "JSON over HTTP"
+        } ],
+        "tags" : "Element,Container,Web UI"
+      }, {
+        "description" : "원두를 검색하고 출처를 포함한 추천 답변을 제공한다.",
+        "documentation" : { },
+        "id" : "5",
+        "name" : "Backend API",
+        "properties" : {
+          "structurizr.dsl.identifier" : "backend"
+        },
+        "relationships" : [ {
+          "description" : "상품과 출처를 조회한다.",
+          "destinationId" : "8",
+          "id" : "18",
+          "sourceId" : "5",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        }, {
+          "description" : "원두 후보를 검색한다.",
+          "destinationId" : "9",
+          "id" : "19",
+          "sourceId" : "5",
+          "tags" : "Relationship",
+          "technology" : "Weaviate API"
+        }, {
+          "description" : "추천 과정을 기록한다.",
+          "destinationId" : "10",
+          "id" : "20",
+          "sourceId" : "5",
+          "tags" : "Relationship",
+          "technology" : "Langfuse API"
+        }, {
+          "description" : "질문 임베딩과 답변 생성을 요청한다.",
+          "destinationId" : "12",
+          "id" : "21",
+          "sourceId" : "5",
+          "tags" : "Relationship",
+          "technology" : "JSON over HTTPS"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Python, FastAPI"
+      }, {
+        "description" : "원두 데이터를 구축하고 추천 품질을 평가한다.",
+        "documentation" : { },
+        "id" : "6",
+        "name" : "CLI Application",
+        "properties" : {
+          "structurizr.dsl.identifier" : "cli"
+        },
+        "relationships" : [ {
+          "description" : "상품 자료를 수집한다.",
+          "destinationId" : "11",
+          "id" : "23",
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "JSON over HTTPS"
+        }, {
+          "description" : "원본을 저장하고 조회한다.",
+          "destinationId" : "7",
+          "id" : "25",
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "File I/O"
+        }, {
+          "description" : "상품과 출처를 저장하고 조회한다.",
+          "destinationId" : "8",
+          "id" : "26",
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "SQL"
+        }, {
+          "description" : "인덱스를 구축하고 평가 시 검색한다.",
+          "destinationId" : "9",
+          "id" : "27",
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "Weaviate API"
+        }, {
+          "description" : "평가 데이터셋과 실험 결과를 관리한다.",
+          "destinationId" : "10",
+          "id" : "28",
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "Langfuse API"
+        }, {
+          "description" : "임베딩과 평가 대상 답변 생성을 요청한다.",
+          "destinationId" : "12",
+          "id" : "29",
+          "sourceId" : "6",
+          "tags" : "Relationship",
+          "technology" : "JSON over HTTPS"
+        } ],
+        "tags" : "Element,Container,CLI",
+        "technology" : "Python"
+      }, {
+        "description" : "상품 카탈로그와 상세 자료를 수집 시점별로 보존한다.",
+        "documentation" : { },
+        "id" : "7",
+        "name" : "Snapshot Store",
+        "properties" : {
+          "structurizr.dsl.identifier" : "snapshots"
+        },
+        "tags" : "Element,Container,Snapshot",
+        "technology" : "File System Directory"
+      }, {
+        "description" : "정제된 원두 상품 정보와 출처를 관리한다.",
+        "documentation" : { },
+        "id" : "8",
+        "name" : "Product Database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "products"
+        },
+        "tags" : "Element,Container,Data Store",
+        "technology" : "PostgreSQL"
+      }, {
+        "description" : "원두 검색 문서와 임베딩 벡터를 관리한다.",
+        "documentation" : { },
+        "id" : "9",
+        "name" : "Vector Database",
+        "properties" : {
+          "structurizr.dsl.identifier" : "search"
+        },
+        "tags" : "Element,Container,Data Store",
+        "technology" : "Weaviate"
+      }, {
+        "description" : "추천 트레이스, 평가 데이터셋과 실험 결과를 관리한다.",
+        "documentation" : { },
+        "id" : "10",
+        "name" : "Langfuse",
+        "properties" : {
+          "structurizr.dsl.identifier" : "langfuse"
+        },
+        "tags" : "Element,Container,Observability",
+        "technology" : "Self-hosted"
+      } ],
+      "description" : "원두를 추천하고 근거와 출처를 제시한다. 검색과 답변의 품질 평가를 지원한다.",
+      "documentation" : { },
+      "id" : "3",
+      "name" : "Coffee Curator",
+      "properties" : {
+        "structurizr.dsl.identifier" : "coffeeCurator"
+      },
+      "relationships" : [ {
+        "description" : "질문 임베딩과 답변 생성을 요청한다.",
+        "destinationId" : "12",
+        "id" : "22",
+        "linkedRelationshipId" : "21",
+        "sourceId" : "3",
+        "technology" : "JSON over HTTPS"
+      }, {
+        "description" : "상품 자료를 수집한다.",
+        "destinationId" : "11",
+        "id" : "24",
+        "linkedRelationshipId" : "23",
+        "sourceId" : "3",
+        "technology" : "JSON over HTTPS"
+      } ],
+      "tags" : "Element,Software System"
+    }, {
+      "description" : "원두 상품 정보를 제공하고 원두를 판매한다.",
+      "documentation" : { },
+      "id" : "11",
+      "name" : "언스페셜티",
+      "properties" : {
+        "structurizr.dsl.identifier" : "unspecialty"
+      },
+      "tags" : "Element,Software System,External"
+    }, {
+      "description" : "텍스트를 벡터로 변환하고 질문에 대한 답변을 생성한다.",
+      "documentation" : { },
+      "id" : "12",
+      "name" : "Open AI Service Hub",
+      "properties" : {
+        "structurizr.dsl.identifier" : "modelHub"
+      },
+      "tags" : "Element,Software System,External"
+    } ]
+  },
+  "name" : "Coffee Curator — Whitebox Overall System",
+  "properties" : {
+    "structurizr.inspection.error" : "5",
+    "structurizr.dsl" : "d29ya3NwYWNlICJDb2ZmZWUgQ3VyYXRvciDigJQgV2hpdGVib3ggT3ZlcmFsbCBTeXN0ZW0iICJDb2ZmZWUgQ3VyYXRvcuydmCDslaDtlIzrpqzsvIDsnbTshZgsIOuNsOydtO2EsCDsoIDsnqXshowg67CPIOyZuOu2gCDsi5zsiqTthZwg6rCE7J2YIOq0gOqzhCIgewogICAgbW9kZWwgewogICAgICAgIGhvbWVCcmV3ZXIgPSBwZXJzb24gIu2ZiOu4jOujqOyeiSDsgqzsmqnsnpAiICLst6jtlqXqs7wg66eI7IukIOydjOujjCDrmJDripQg7LaU7LacIOuwqeyLneyXkCDrp57ripQg7JuQ65GQ66W8IOqzoOuluOuLpC4iCiAgICAgICAgZGV2ZWxvcGVyID0gcGVyc29uICLtlITroZzsoJ3tirgg6rCc67Cc7J6QIiAi7JuQ65GQIOyekOujjOulvCDqtIDrpqztlZjqs6Ag6rKA7IOJ6rO8IOuLteuzgOydmCDtkojsp4jsnYQg7Y+J6rCA7ZWc64ukLiIKCiAgICAgICAgY29mZmVlQ3VyYXRvciA9IHNvZnR3YXJlU3lzdGVtICJDb2ZmZWUgQ3VyYXRvciIgIuybkOuRkOulvCDstpTsspztlZjqs6Ag6re86rGw7JmAIOy2nOyymOulvCDsoJzsi5ztlZzri6QuIOqygOyDieqzvCDri7Xrs4DsnZgg7ZKI7KeIIO2PieqwgOulvCDsp4Dsm5DtlZzri6QuIiB7CiAgICAgICAgICAgIHdlYlVJID0gY29udGFpbmVyICJXZWIgVUkiICLsgqzsmqnsnpDsnZgg7KeI66y47J2EIOuwm+qzoCDsm5DrkZAg7ZuE67O07JmAIOy2lOyynCDqt7zqsbDrpbwg7ZGc7Iuc7ZWc64ukLiIgewogICAgICAgICAgICAgICAgdGFncyAiV2ViIFVJIgogICAgICAgICAgICB9CiAgICAgICAgICAgIGJhY2tlbmQgPSBjb250YWluZXIgIkJhY2tlbmQgQVBJIiAi7JuQ65GQ66W8IOqygOyDie2VmOqzoCDstpzsspjrpbwg7Y+s7ZWo7ZWcIOy2lOyynCDri7Xrs4DsnYQg7KCc6rO17ZWc64ukLiIgIlB5dGhvbiwgRmFzdEFQSSIKICAgICAgICAgICAgY2xpID0gY29udGFpbmVyICJDTEkgQXBwbGljYXRpb24iICLsm5DrkZAg642w7J207YSw66W8IOq1rOy2le2VmOqzoCDstpTsspwg7ZKI7KeI7J2EIO2PieqwgO2VnOuLpC4iICJQeXRob24iIHsKICAgICAgICAgICAgICAgIHRhZ3MgIkNMSSIKICAgICAgICAgICAgfQogICAgICAgICAgICBzbmFwc2hvdHMgPSBjb250YWluZXIgIlNuYXBzaG90IFN0b3JlIiAi7IOB7ZKIIOy5tO2DiOuhnOq3uOyZgCDsg4HshLgg7J6Q66OM66W8IOyImOynkSDsi5zsoJDrs4TroZwg67O07KG07ZWc64ukLiIgIkZpbGUgU3lzdGVtIERpcmVjdG9yeSIgewogICAgICAgICAgICAgICAgdGFncyAiU25hcHNob3QiCiAgICAgICAgICAgIH0KICAgICAgICAgICAgcHJvZHVjdHMgPSBjb250YWluZXIgIlByb2R1Y3QgRGF0YWJhc2UiICLsoJXsoJzrkJwg7JuQ65GQIOyDge2SiCDsoJXrs7TsmYAg7Lac7LKY66W8IOq0gOumrO2VnOuLpC4iICJQb3N0Z3JlU1FMIiB7CiAgICAgICAgICAgICAgICB0YWdzICJEYXRhIFN0b3JlIgogICAgICAgICAgICB9CiAgICAgICAgICAgIHNlYXJjaCA9IGNvbnRhaW5lciAiVmVjdG9yIERhdGFiYXNlIiAi7JuQ65GQIOqygOyDiSDrrLjshJzsmYAg7J6E67Kg65SpIOuyoe2EsOulvCDqtIDrpqztlZzri6QuIiAiV2VhdmlhdGUiIHsKICAgICAgICAgICAgICAgIHRhZ3MgIkRhdGEgU3RvcmUiCiAgICAgICAgICAgIH0KICAgICAgICAgICAgbGFuZ2Z1c2UgPSBjb250YWluZXIgIkxhbmdmdXNlIiAi7LaU7LKcIO2KuOugiOydtOyKpCwg7Y+J6rCAIOuNsOydtO2EsOyFi+qzvCDsi6Ttl5gg6rKw6rO866W8IOq0gOumrO2VnOuLpC4iICJTZWxmLWhvc3RlZCIgewogICAgICAgICAgICAgICAgdGFncyAiT2JzZXJ2YWJpbGl0eSIKICAgICAgICAgICAgfQogICAgICAgIH0KCiAgICAgICAgdW5zcGVjaWFsdHkgPSBzb2Z0d2FyZVN5c3RlbSAi7Ja47Iqk7Y6Y7IWc7YuwIiAi7JuQ65GQIOyDge2SiCDsoJXrs7Trpbwg7KCc6rO17ZWY6rOgIOybkOuRkOulvCDtjJDrp6TtlZzri6QuIiB7CiAgICAgICAgICAgIHRhZ3MgIkV4dGVybmFsIgogICAgICAgIH0KICAgICAgICBtb2RlbEh1YiA9IHNvZnR3YXJlU3lzdGVtICJPcGVuIEFJIFNlcnZpY2UgSHViIiAi7YWN7Iqk7Yq466W8IOuyoe2EsOuhnCDrs4DtmZjtlZjqs6Ag7KeI66y47JeQIOuMgO2VnCDri7Xrs4DsnYQg7IOd7ISx7ZWc64ukLiIgewogICAgICAgICAgICB0YWdzICJFeHRlcm5hbCIKICAgICAgICB9CgogICAgICAgIGhvbWVCcmV3ZXIgLT4gd2ViVUkgIuybkOuRkCDstpTsspzsnYQg7JqU7LKt7ZWc64ukLiIgIuybuSDruIzrnbzsmrDsoIAiCiAgICAgICAgZGV2ZWxvcGVyIC0+IGNsaSAi642w7J207YSwIOq1rOy2leqzvCDtj4nqsIDrpbwg7Iuk7ZaJ7ZWc64ukLiIgIuuhnOy7rCDthLDrr7jrhJAiCiAgICAgICAgd2ViVUkgLT4gYmFja2VuZCAi7JuQ65GQIOy2lOyynOydhCDsmpTssq3tlZzri6QuIiAiSlNPTiBvdmVyIEhUVFAiCiAgICAgICAgYmFja2VuZCAtPiBwcm9kdWN0cyAi7IOB7ZKI6rO8IOy2nOyymOulvCDsobDtmoztlZzri6QuIiAiU1FMIgogICAgICAgIGJhY2tlbmQgLT4gc2VhcmNoICLsm5DrkZAg7ZuE67O066W8IOqygOyDie2VnOuLpC4iICJXZWF2aWF0ZSBBUEkiCiAgICAgICAgYmFja2VuZCAtPiBsYW5nZnVzZSAi7LaU7LKcIOqzvOygleydhCDquLDroZ3tlZzri6QuIiAiTGFuZ2Z1c2UgQVBJIgogICAgICAgIGJhY2tlbmQgLT4gbW9kZWxIdWIgIuyniOusuCDsnoTrsqDrlKnqs7wg64u167OAIOyDneyEseydhCDsmpTssq3tlZzri6QuIiAiSlNPTiBvdmVyIEhUVFBTIgogICAgICAgIGNsaSAtPiB1bnNwZWNpYWx0eSAi7IOB7ZKIIOyekOujjOulvCDsiJjsp5HtlZzri6QuIiAiSlNPTiBvdmVyIEhUVFBTIgogICAgICAgIGNsaSAtPiBzbmFwc2hvdHMgIuybkOuzuOydhCDsoIDsnqXtlZjqs6Ag7KGw7ZqM7ZWc64ukLiIgIkZpbGUgSS9PIgogICAgICAgIGNsaSAtPiBwcm9kdWN0cyAi7IOB7ZKI6rO8IOy2nOyymOulvCDsoIDsnqXtlZjqs6Ag7KGw7ZqM7ZWc64ukLiIgIlNRTCIKICAgICAgICBjbGkgLT4gc2VhcmNoICLsnbjrjbHsiqTrpbwg6rWs7LaV7ZWY6rOgIO2PieqwgCDsi5wg6rKA7IOJ7ZWc64ukLiIgIldlYXZpYXRlIEFQSSIKICAgICAgICBjbGkgLT4gbGFuZ2Z1c2UgIu2PieqwgCDrjbDsnbTthLDshYvqs7wg7Iuk7ZeYIOqysOqzvOulvCDqtIDrpqztlZzri6QuIiAiTGFuZ2Z1c2UgQVBJIgogICAgICAgIGNsaSAtPiBtb2RlbEh1YiAi7J6E67Kg65Sp6rO8IO2PieqwgCDrjIDsg4Eg64u167OAIOyDneyEseydhCDsmpTssq3tlZzri6QuIiAiSlNPTiBvdmVyIEhUVFBTIgogICAgfQoKICAgIHZpZXdzIHsKICAgICAgICBjb250YWluZXIgY29mZmVlQ3VyYXRvciAiV2hpdGVib3hPdmVyYWxsU3lzdGVtIiB7CiAgICAgICAgICAgIHRpdGxlICJDb2ZmZWUgQ3VyYXRvciDigJQgV2hpdGVib3ggT3ZlcmFsbCBTeXN0ZW0iCiAgICAgICAgICAgIGluY2x1ZGUgKgogICAgICAgICAgICBwcm9wZXJ0aWVzIHsKICAgICAgICAgICAgICAgICJzdHJ1Y3R1cml6ci5tZXRhZGF0YSIgImZhbHNlIgogICAgICAgICAgICB9CiAgICAgICAgfQoKICAgICAgICBzdHlsZXMgewogICAgICAgICAgICBlbGVtZW50ICJFbGVtZW50IiB7CiAgICAgICAgICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgICAgICAgICAgICB3aWR0aCAzNzAKICAgICAgICAgICAgICAgIGhlaWdodCAyNjAKICAgICAgICAgICAgICAgIGZvbnRTaXplIDIzCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiUGVyc29uIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBQZXJzb24KICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzIxNDQ1QgogICAgICAgICAgICAgICAgaGVpZ2h0IDMzMAogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlNvZnR3YXJlIFN5c3RlbSIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMTA2QjY4CiAgICAgICAgICAgICAgICBzaGFwZSBSb3VuZGVkQm94CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRXh0ZXJuYWwiIHsKICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzU4NjU3NQogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkNvbnRhaW5lciIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMTA2QjY4CiAgICAgICAgICAgICAgICBzaGFwZSBSb3VuZGVkQm94CiAgICAgICAgICAgICAgICBkZXNjcmlwdGlvbiBmYWxzZQogICAgICAgICAgICAgICAgaGVpZ2h0IDE4MAogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIldlYiBVSSIgewogICAgICAgICAgICAgICAgc2hhcGUgV2ViQnJvd3NlcgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIkNMSSIgewogICAgICAgICAgICAgICAgc2hhcGUgVGVybWluYWwKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJTbmFwc2hvdCIgewogICAgICAgICAgICAgICAgc2hhcGUgRm9sZGVyCiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICMyNDU4NzkKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJEYXRhIFN0b3JlIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBDeWxpbmRlcgogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMjQ1ODc5CiAgICAgICAgICAgICAgICBoZWlnaHQgMjAwCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiT2JzZXJ2YWJpbGl0eSIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjNTM0Nzc5CiAgICAgICAgICAgIH0KICAgICAgICAgICAgcmVsYXRpb25zaGlwICJSZWxhdGlvbnNoaXAiIHsKICAgICAgICAgICAgICAgIGNvbG9yICMzMzQ5NUEKICAgICAgICAgICAgICAgIGRhc2hlZCBmYWxzZQogICAgICAgICAgICAgICAgdGhpY2tuZXNzIDMKICAgICAgICAgICAgICAgIHdpZHRoIDI2MAogICAgICAgICAgICAgICAgZm9udFNpemUgMjQKICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KfQ==",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "configuration" : {
+      "styles" : {
+        "elements" : [ {
+          "shape" : "Terminal",
+          "tag" : "CLI"
+        }, {
+          "background" : "#106b68",
+          "description" : false,
+          "height" : 180,
+          "shape" : "RoundedBox",
+          "tag" : "Container"
+        }, {
+          "background" : "#245879",
+          "height" : 200,
+          "shape" : "Cylinder",
+          "tag" : "Data Store"
+        }, {
+          "color" : "#ffffff",
+          "fontSize" : 23,
+          "height" : 260,
+          "tag" : "Element",
+          "width" : 370
+        }, {
+          "background" : "#586575",
+          "tag" : "External"
+        }, {
+          "background" : "#534779",
+          "tag" : "Observability"
+        }, {
+          "background" : "#21445b",
+          "height" : 330,
+          "shape" : "Person",
+          "tag" : "Person"
+        }, {
+          "background" : "#245879",
+          "shape" : "Folder",
+          "tag" : "Snapshot"
+        }, {
+          "background" : "#106b68",
+          "shape" : "RoundedBox",
+          "tag" : "Software System"
+        }, {
+          "shape" : "WebBrowser",
+          "tag" : "Web UI"
+        } ],
+        "relationships" : [ {
+          "color" : "#33495a",
+          "dashed" : false,
+          "fontSize" : 24,
+          "tag" : "Relationship",
+          "thickness" : 3,
+          "width" : 260
+        } ]
+      },
+      "terminology" : { }
+    },
+    "containerViews" : [ {
+      "dimensions" : {
+        "height" : 2575,
+        "width" : 3665
+      },
+      "elements" : [ {
+        "id" : "1",
+        "x" : 199,
+        "y" : 1785
+      }, {
+        "id" : "2",
+        "x" : 229,
+        "y" : 665
+      }, {
+        "id" : "4",
+        "x" : 1029,
+        "y" : 1880
+      }, {
+        "id" : "5",
+        "x" : 1744,
+        "y" : 1880
+      }, {
+        "id" : "6",
+        "x" : 1029,
+        "y" : 770
+      }, {
+        "id" : "7",
+        "x" : 2399,
+        "y" : 775
+      }, {
+        "id" : "8",
+        "x" : 1029,
+        "y" : 1345
+      }, {
+        "id" : "9",
+        "x" : 1744,
+        "y" : 1345
+      }, {
+        "id" : "10",
+        "x" : 2399,
+        "y" : 1355
+      }, {
+        "id" : "11",
+        "x" : 1024,
+        "y" : 160
+      }, {
+        "id" : "12",
+        "x" : 3094,
+        "y" : 1300
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "WhiteboxOverallSystem",
+      "name" : "Container View: Coffee Curator",
+      "order" : 1,
+      "properties" : {
+        "structurizr.metadata" : "false"
+      },
+      "relationships" : [ {
+        "id" : "13",
+        "position" : 36
+      }, {
+        "id" : "15",
+        "position" : 52
+      }, {
+        "id" : "17"
+      }, {
+        "id" : "18"
+      }, {
+        "id" : "19"
+      }, {
+        "id" : "20",
+        "vertices" : [ {
+          "x" : 2584,
+          "y" : 1970
+        } ]
+      }, {
+        "id" : "21",
+        "position" : 72,
+        "vertices" : [ {
+          "x" : 1929,
+          "y" : 2335
+        }, {
+          "x" : 3279,
+          "y" : 2335
+        } ]
+      }, {
+        "id" : "23",
+        "position" : 42
+      }, {
+        "id" : "25"
+      }, {
+        "id" : "26"
+      }, {
+        "id" : "27"
+      }, {
+        "id" : "28"
+      }, {
+        "id" : "29",
+        "position" : 72,
+        "vertices" : [ {
+          "x" : 1694,
+          "y" : 540
+        }, {
+          "x" : 3279,
+          "y" : 540
+        } ]
+      } ],
+      "softwareSystemId" : "3",
+      "title" : "Coffee Curator — Whitebox Overall System"
+    } ]
+  }
+}

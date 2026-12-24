@@ -73,7 +73,7 @@ instance/
 docs/_build/
 
 # Structurizr Local logs and search index
-docs/diagrams/.structurizr/
+docs/diagrams/**/.structurizr/
 
 # PyBuilder
 .pybuilder/
