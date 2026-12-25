@@ -1,3 +1,4 @@
+import json
 from collections import Counter
 from pathlib import Path
 from unittest.mock import Mock
@@ -5,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from coffee_curator.ingestion import collect, snapshots, transform
-from tests.fixtures.http_source import BLEND, UnspecialtyHTTP
+from tests.fixtures.http_source import BLEND, CATALOG, UnspecialtyHTTP
 from tests.fixtures.snapshots import SnapshotFactory
 
 
@@ -191,4 +192,62 @@ def test_all_link_errors_are_reported_and_later_beans_are_processed_without_repl
     )
     assert result.transformed == 1
     assert not result.replaced
+    no_database.assert_not_called()
+
+
+def test_a_malformed_catalog_item_does_not_hide_other_failures_or_stop_later_products(
+    tmp_path: Path, snapshot_factory: SnapshotFactory, no_database: Mock
+) -> None:
+    snapshot_id = snapshot_factory(
+        [
+            {"code": "no-category"},
+            {
+                "code": "bad-score",
+                "detail": {"gauges": [{"label": "산미", "value": 6}]},
+            },
+            {"code": "valid"},
+        ],
+        summaries=[
+            None,
+            {"code": "no-category", "name": "Unknown"},
+            {"code": "bad-score", "category": "single-origin"},
+            {"code": "valid", "category": "single-origin"},
+        ],
+    )
+
+    result = transform.run(snapshot_id, tmp_path)
+
+    assert result.total == 3
+    assert result.transformed == 1
+    assert len(result.failures) == 3
+    issues = {issue["code"]: issue for issue in result.failures}
+    assert issues[None]["location"] == "/sources/0/products/0"
+    assert issues[None]["reason"] == "expected_object"
+    assert issues["no-category"]["field_location"] == "/sources/0/products/1/category"
+    assert issues["no-category"]["reason"] == "missing_text"
+    assert issues["bad-score"]["field"] == "detail.gauges[0].value"
+    assert not result.replaced
+    no_database.assert_not_called()
+
+
+def test_a_non_array_catalog_product_list_stops_transform_before_linking(
+    tmp_path: Path, catalog_api: UnspecialtyHTTP, no_database: Mock
+) -> None:
+    body = catalog_api.replies[CATALOG]
+    assert isinstance(body, bytes)
+    catalog = json.loads(body)
+    catalog["sources"][0]["products"] = {}
+    catalog_api.replies[CATALOG] = json.dumps(catalog).encode()
+    snapshot_id = collect.run(tmp_path).snapshot.id
+
+    result = transform.run(snapshot_id, tmp_path)
+
+    assert result.total == 0
+    (issue,) = result.failures
+    assert (issue["stage"], issue["path"], issue["field"]) == (
+        "read",
+        "catalog.json",
+        "sources[0].products",
+    )
+    assert issue["reason"] == "expected_array"
     no_database.assert_not_called()

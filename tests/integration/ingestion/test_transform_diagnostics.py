@@ -77,4 +77,63 @@ def test_all_product_failures_can_be_diagnosed_after_cli_exit_and_correct_items_
 
     assert last["location"] == "/products/2"
     assert last["reason"] == "invalid_roasting_specification"
+    assert last["field"] == "detail.specs[0].value"
     assert "secret" not in log + captured.err + captured.out
+
+
+def test_a_failed_blend_identifies_the_original_spec_and_empty_component(
+    tmp_path: Path, snapshot_factory: SnapshotFactory, diagnostics: Path
+) -> None:
+    snapshot_id = snapshot_factory(
+        [
+            {
+                "title": "   ",
+                "name": "House Blend",
+                "category": "blend",
+                "detail": {
+                    "specs": [
+                        {"label": "구성", "value": " "},
+                        {"label": "구성", "value": "Lot A 50% /"},
+                    ]
+                },
+            }
+        ]
+    )
+
+    status = cli.main(["transform", snapshot_id, "--snapshot-root", str(tmp_path)])
+
+    assert status == 1
+    issue = json.loads(diagnostics.read_text(encoding="utf-8"))["context"]
+    assert issue["name"] == "House Blend"
+    assert issue["reason"] == "empty_component"
+    assert issue["component_index"] == 1
+    assert (issue["label"], issue["field"]) == ("구성", "detail.specs[1].value")
+    original = json.loads((tmp_path / snapshot_id / issue["path"]).read_bytes())
+    assert original["products"][0]["detail"]["specs"][1]["value"] == "Lot A 50% /"
+
+
+def test_invalid_sales_page_points_to_catalog_and_detail_without_exposing_credentials(
+    tmp_path: Path,
+    snapshot_factory: SnapshotFactory,
+    diagnostics: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    snapshot_id = snapshot_factory(
+        [{"code": "one", "name": "Bean"}],
+        page_url="https://user:private@invalid.example/product",
+    )
+
+    status = cli.main(["transform", snapshot_id, "--snapshot-root", str(tmp_path)])
+
+    assert status == 1
+    captured = capsys.readouterr()
+    log = diagnostics.read_text(encoding="utf-8")
+    issue = json.loads(log)["context"]
+    assert (issue["code"], issue["name"]) == ("one", "Bean")
+    assert (issue["path"], issue["location"]) == ("categories/001.json", "/products/0")
+    assert (issue["field_path"], issue["field_location"]) == (
+        "catalog.json",
+        "/sources/0/pageUrl",
+    )
+    assert issue["reason"] == "invalid_product_page"
+    assert "private" not in captured.out + captured.err + log

@@ -124,12 +124,28 @@ def test_normalization_failure_preserves_existing_roasteries_products_and_compon
     before = store_existing_single_origin(snapshot_factory, database)
 
     invalid = snapshot_factory(
-        [{"detail": {"gauges": [{"label": "산미", "value": 6}]}}, {}, {"name": ""}]
+        [
+            {"detail": {"gauges": [{"label": "산미", "value": 6}]}},
+            {},
+            {"name": ""},
+            {
+                "category": "blend",
+                "detail": {"specs": [{"label": "구성", "value": "Lot A 50%/"}]},
+            },
+        ]
     )
     failed = transform.run(invalid, tmp_path)
     assert not failed.replaced
-    assert len(failed.failures) == 2
+    assert len(failed.failures) == 3
+    assert any(issue["reason"] == "empty_component" for issue in failed.failures)
     assert failed.transformed == 1
+    assert stored_rows(database) == before
+
+    retried = transform.run(invalid, tmp_path)
+
+    assert retried.run_id != failed.run_id
+    assert retried.failures == failed.failures
+    assert not retried.replaced
     assert stored_rows(database) == before
 
 

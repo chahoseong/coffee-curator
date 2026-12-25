@@ -1,6 +1,7 @@
 """Arrange local source snapshots for Transform using real Collect and fake HTTP."""
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,7 +28,8 @@ class SnapshotFactory:
         products: list[Product],
         *,
         event: str = "월픽",
-        summaries: list[Product] | None = None,
+        summaries: Sequence[Product | None] | None = None,
+        page_url: str | None = None,
     ) -> str:
         title = listing_title("Test Roaster", event=event)
         records = [
@@ -58,7 +60,9 @@ class SnapshotFactory:
             "productNo": 41,
             "company": "TEST",
             "categories": categories,
-            "pageUrl": "https://unspecialty.com/product/detail.html?product_no=41",
+            "pageUrl": page_url
+            if page_url is not None
+            else "https://unspecialty.com/product/detail.html?product_no=41",
             "products": summaries,
         }
         self.http.replies[CATALOG] = json.dumps({"sources": [source]}).encode()

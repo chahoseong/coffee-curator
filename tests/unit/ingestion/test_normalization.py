@@ -191,6 +191,83 @@ def test_decaf_status_requires_evidence_about_the_finished_coffee(
     assert product.is_decaffeinated is expected
 
 
+@pytest.mark.parametrize("detail", ["  ", {"specs": "", "gauges": "  ", "story": "\n"}])
+def test_blank_optional_sections_leave_the_product_without_profiles(
+    detail: object,
+) -> None:
+    product = normalize(detail=detail)
+
+    assert product.components == ()
+    assert product.curation is None
+    assert product.sensory is None
+    assert product.roasting is None
+
+
+@pytest.mark.parametrize("value", [None, "", "  "])
+def test_an_absent_score_omits_the_gauge_even_if_the_scale_is_wrong(
+    value: object,
+) -> None:
+    product = normalize(
+        detail={"gauges": [{"label": "산미", "value": value, "max": 6}]}
+    )
+
+    assert product.sensory is None
+
+
+def test_a_reported_score_requires_a_five_point_scale() -> None:
+    with pytest.raises(source.ProductError) as caught:
+        normalize(detail={"gauges": [{"label": "산미", "value": 3, "max": 6}]})
+
+    assert caught.value.field == "detail.gauges[0].max"
+    assert caught.value.value == 6
+
+
+def test_a_blank_optional_scale_uses_the_default_five_point_scale() -> None:
+    product = normalize(detail={"gauges": [{"label": "산미", "value": 5, "max": " "}]})
+
+    assert product.sensory is not None
+    assert product.sensory.acidity == 5
+
+
+def test_blank_paragraphs_do_not_create_curation_or_change_meaningful_text() -> None:
+    empty = normalize(detail={"story": [" ", "\n"]})
+    mixed = normalize(detail={"description": ["", " First ", "  ", "Second"]})
+
+    assert empty.curation is None
+    assert mixed.curation is not None
+    assert mixed.curation.description == (" First ", "Second")
+
+
+def test_blank_composition_leaves_the_blend_without_components() -> None:
+    product = normalize("blend", detail={"specs": [{"label": "구성", "value": "  "}]})
+
+    assert product.components == ()
+
+
+@pytest.mark.parametrize("label", ["블렌드 구성", "구성"])
+def test_a_trailing_separator_must_not_create_an_empty_blend_component(
+    label: str,
+) -> None:
+    with pytest.raises(source.ProductError) as caught:
+        normalize("blend", detail={"specs": [{"label": label, "value": "Lot A 50% /"}]})
+
+    assert caught.value.reason == "empty_component"
+    assert caught.value.component_index == 1
+
+
+@pytest.mark.parametrize("value", ["Lot A 101%", "Lot A -1%", "Lot A unknown%"])
+def test_invalid_ratios_identify_the_failing_component(value: str) -> None:
+    with pytest.raises(source.ProductError) as caught:
+        normalize(
+            "blend",
+            detail={"specs": [{"label": "구성", "value": f"Lot B 20% / {value}"}]},
+        )
+
+    assert caught.value.reason == "invalid_ratio"
+    assert caught.value.component_index == 1
+    assert caught.value.value == value
+
+
 @pytest.mark.parametrize("bad", [-1, 6, True, "3"])
 def test_malformed_gauge_identifies_the_offending_value(bad: object) -> None:
     with pytest.raises(source.ProductError) as caught:

@@ -368,11 +368,19 @@ _COUNTRIES = frozenset(
 class ProductError(ValueError):
     """A field that prevents an unambiguous conversion to a coffee product."""
 
-    def __init__(self, field: str, reason: str, value: object = None) -> None:
+    def __init__(
+        self,
+        field: str,
+        reason: str,
+        value: object = None,
+        *,
+        component_index: int | None = None,
+    ) -> None:
         super().__init__(reason)
         self.field = field
         self.reason = reason
         self.value = value
+        self.component_index = component_index
 
 
 def text_value(value: object, field: str) -> str | None:
@@ -415,9 +423,13 @@ def is_bean(category: str) -> bool:
     return True
 
 
+def _absent(value: object) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
 def _entries(detail: dict[str, object], field: str) -> list[object]:
     value = detail.get(field)
-    if value is None:
+    if _absent(value):
         return []
     if not isinstance(value, list):
         raise ProductError(f"detail.{field}", "expected_array", value)
@@ -429,7 +441,8 @@ def _paragraphs(detail: dict[str, object], field: str) -> tuple[str, ...]:
     for index, part in enumerate(_entries(detail, field)):
         if not isinstance(part, str) or "\x00" in part:
             raise ProductError(f"detail.{field}[{index}]", "expected_paragraph", part)
-        parts.append(part)
+        if part.strip():
+            parts.append(part)
     return tuple(parts)
 
 
@@ -441,14 +454,17 @@ def _fields(detail: dict[str, object], section: str) -> dict[str, str | int]:
             raise ProductError(location, "expected_object")
         label = required_text(item.get("label"), location + ".label")
         value = item.get("value")
+        if _absent(value):
+            continue
         if label in values:
             raise ProductError(location + ".label", "duplicate_label", label)
         if section == "gauges":
-            if label not in {"산미", "바디감", "발효도"} or value is None:
+            if label not in {"산미", "바디감", "발효도"}:
                 continue
-            if item.get("max", 5) != 5:
+            scale = item.get("max")
+            if not _absent(scale) and scale != 5:
                 raise ProductError(
-                    location + ".max", "expected_five_point_scale", item["max"]
+                    location + ".max", "expected_five_point_scale", scale
                 )
             if type(value) is not int or not 1 <= value <= 5:
                 raise ProductError(
@@ -466,24 +482,28 @@ def _terms(text: str | None) -> tuple[str, ...]:
     )
 
 
-def _blend_component(text: str) -> CoffeeComponent:
+def _blend_component(text: str, label: str, index: int) -> CoffeeComponent:
+    field = f"detail.specs.{label}"
+    if not text.strip():
+        raise ProductError(field, "empty_component", text, component_index=index)
     country = next(
         (c for c in _COUNTRIES if text == c or text.startswith(c + " ")), None
     )
     percentage = re.search(r"(?<![\d.+-])(\d+(?:\.\d+)?)\s*%\s*$", text)
     ratio = Decimal(percentage[1]) if percentage else None
     if (ratio is not None and ratio > 100) or (ratio is None and "%" in text):
-        raise ProductError("detail.specs.블렌드 구성", "invalid_ratio", text)
+        raise ProductError(field, "invalid_ratio", text, component_index=index)
     return CoffeeComponent(Origin(country) if country else None, text, ratio=ratio)
 
 
 def _components(category: str, specs: dict[str, str]) -> tuple[CoffeeComponent, ...]:
     if category in _BLENDS:
-        composition = specs.get("블렌드 구성") or specs.get("구성")
+        label = "블렌드 구성" if "블렌드 구성" in specs else "구성"
+        composition = specs.get(label)
         if not composition:
             return ()
         parts = re.split(r"\s+/\s+|(?<=%)\s*/\s*", composition)
-        return tuple(_blend_component(part) for part in parts)
+        return tuple(_blend_component(part, label, i) for i, part in enumerate(parts))
     origin = Origin(
         specs.get("국가"),
         specs.get("지역"),
@@ -545,7 +565,7 @@ def coffee_product(
         product.get("name"), "name"
     )
     detail = product.get("detail")
-    if detail is None:
+    if _absent(detail):
         detail = {}
     if not isinstance(detail, dict):
         raise ProductError("detail", "expected_object")

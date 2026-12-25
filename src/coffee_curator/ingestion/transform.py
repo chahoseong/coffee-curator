@@ -64,35 +64,53 @@ def _key(source: Json, product: Json) -> Key:
     return number, required_text(product.get("code"), "code")
 
 
-def _catalog_index(catalog: Json, result: TransformResult) -> dict[Key, CatalogEntry]:
+def _catalog_index(
+    catalog: Json, result: TransformResult
+) -> tuple[dict[Key, CatalogEntry], set[Key]]:
     index: dict[Key, CatalogEntry] = {}
+    rejected: set[Key] = set()
     for i, source in enumerate(_objects(catalog.get("sources"), "sources")):
-        for j, item in enumerate(
-            _objects(source.get("products"), f"sources[{i}].products")
-        ):
+        items = source.get("products")
+        if not isinstance(items, list):
+            raise ProductError(f"sources[{i}].products", "expected_array", items)
+        for j, item in enumerate(items):
+            key = None
+            location = f"/sources/{i}/products/{j}"
             try:
+                if not isinstance(item, dict):
+                    raise ProductError("products", "expected_object", item)
                 key = _key(source, item)
-                if key in index:
-                    raise ProductError("code", "duplicate_catalog_key")
+                if key in index or key in rejected:
+                    raise ProductError("code", "duplicate_catalog_key", key[1])
                 index[key] = CatalogEntry(
                     i, j, source, item, required_text(item.get("category"), "category")
                 )
             except ProductError as error:
+                if key is not None:
+                    rejected.add(key)
+                    index.pop(key, None)
+                summary = item if isinstance(item, dict) else {}
+                field_location = location
+                if error.field == "productNo":
+                    field_location = f"/sources/{i}/productNo"
+                elif isinstance(item, dict):
+                    field_location += f"/{error.field}"
                 result.failures.append(
                     {
                         "stage": "catalog",
                         "kind": "data",
                         "path": "catalog.json",
-                        "location": f"/sources/{i}/products/{j}",
+                        "location": location,
+                        "field_location": field_location,
                         "product_no": _safe(source.get("productNo")),
-                        "code": _safe(item.get("code")),
-                        "name": _safe(item.get("name")),
+                        "code": _safe(summary.get("code")),
+                        "name": _safe(summary.get("name")),
                         "field": error.field,
                         "reason": error.reason,
                         "value": _safe(error.value),
                     }
                 )
-    return index
+    return index, rejected
 
 
 def _safe(value: object) -> object:
@@ -109,13 +127,40 @@ def _safe(value: object) -> object:
 
 
 def _location(path: str, index: int, item: Json) -> Json:
+    title = item.get("title")
+    name = title.strip() if isinstance(title, str) and "\x00" not in title else ""
     return {
         "path": path,
         "location": f"/products/{index}",
         "product_no": _safe(item.get("productNo")),
         "code": _safe(item.get("code")),
-        "name": _safe(item.get("title") or item.get("name")),
+        "name": _safe(name or item.get("name")),
     }
+
+
+def _field_context(
+    error: ProductError, entry: CatalogEntry | None, stage: str, item: Json
+) -> Json:
+    field_name = error.field
+    context: Json = {"value": _safe(error.value)}
+    if entry and (stage == "select" or field_name in {"company", "pageUrl"}):
+        context["field_path"] = "catalog.json"
+        context["field_location"] = f"/sources/{entry.source_index}/{field_name}"
+        if field_name == "pageUrl" and isinstance(error.value, str) and error.value:
+            context["value"] = "[redacted]"
+    if field_name.startswith("detail.specs."):
+        label = field_name.removeprefix("detail.specs.")
+        detail = item["detail"]
+        assert isinstance(detail, dict)
+        for i, spec in enumerate(detail["specs"]):
+            if spec["label"].strip() == label and (spec.get("value") or "").strip():
+                field_name = f"detail.specs[{i}].value"
+                context["label"] = label
+                break
+    if error.component_index is not None:
+        context["component_index"] = error.component_index
+    context["field"] = field_name
+    return context
 
 
 def _page_url(source: Json, number: int) -> str:
@@ -123,13 +168,13 @@ def _page_url(source: Json, number: int) -> str:
     try:
         page = urlsplit(url)
     except ValueError as error:
-        raise ProductError("pageUrl", "invalid_product_page") from error
+        raise ProductError("pageUrl", "invalid_product_page", url) from error
     if (
         page.scheme != "https"
         or page.netloc != "unspecialty.com"
         or parse_qs(page.query).get("product_no") != [str(number)]
     ):
-        raise ProductError("pageUrl", "invalid_product_page")
+        raise ProductError("pageUrl", "invalid_product_page", url)
     return url
 
 
@@ -138,7 +183,7 @@ def _transform_all(
 ) -> list[CoffeeProduct]:
     manifest = json.loads((directory / "manifest.json").read_bytes())
     catalog = _read(directory, "catalog.json", manifest["catalog"]["sha256"])
-    sources = _catalog_index(catalog, result)
+    sources, rejected = _catalog_index(catalog, result)
     seen: set[Key] = set()
     products: list[CoffeeProduct] = []
     roasteries: dict[str, str] = {}
@@ -150,13 +195,16 @@ def _transform_all(
         for index, item in enumerate(_objects(page["products"], "products")):
             result.total += 1
             stage = "link"
+            entry: CatalogEntry | None = None
             try:
                 key = _key(item, item)
                 if key in seen:
-                    raise ProductError("code", "duplicate_detail_key")
+                    raise ProductError("code", "duplicate_detail_key", key[1])
                 seen.add(key)
+                if key in rejected:
+                    continue
                 if key not in sources:
-                    raise ProductError("code", "missing_catalog_product")
+                    raise ProductError("code", "missing_catalog_product", key[1])
                 entry = sources[key]
                 source, category = entry.source, entry.category
                 if category != item.get("category") or category != outcome.slug:
@@ -166,7 +214,9 @@ def _transform_all(
                 if not any(
                     ref.source_index == entry.source_index for ref in outcome.references
                 ):
-                    raise ProductError("productNo", "category_not_referenced_by_source")
+                    raise ProductError(
+                        "productNo", "category_not_referenced_by_source", key[0]
+                    )
                 stage = "select"
                 roastery = unspecialty.select_roastery(source)
                 if roastery is None or not unspecialty.is_bean(category):
@@ -187,12 +237,9 @@ def _transform_all(
                     )
                     continue
                 stage = "normalize"
-                if (
-                    roasteries.setdefault(roastery.company, roastery.name)
-                    != roastery.name
-                ):
+                if roasteries.get(roastery.company, roastery.name) != roastery.name:
                     raise ProductError(
-                        "company", "conflicting_roastery_names", roastery.company
+                        "company", "conflicting_roastery_names", source.get("company")
                     )
                 origin = Source(
                     result.snapshot_id,
@@ -204,15 +251,15 @@ def _transform_all(
                     _page_url(source, key[0]),
                 )
                 products.append(unspecialty.coffee_product(origin, roastery, item))
+                roasteries[roastery.company] = roastery.name
             except ProductError as error:
                 result.failures.append(
                     {
                         **_location(resource.path, index, item),
+                        **_field_context(error, entry, stage, item),
                         "stage": stage,
                         "kind": "data",
-                        "field": error.field,
                         "reason": error.reason,
-                        "value": _safe(error.value),
                     }
                 )
             except Exception as error:  # noqa: BLE001 - isolate item failures, never print a raw traceback
@@ -283,8 +330,12 @@ def run(
             {
                 "stage": "read",
                 "kind": "data",
+                "path": "catalog.json"
+                if error.field.startswith("sources")
+                else error.field,
                 "field": error.field,
                 "reason": error.reason,
+                "value": _safe(error.value),
             }
         )
     except postgres.StorageError as error:
