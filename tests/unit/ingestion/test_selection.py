@@ -1,6 +1,6 @@
 import pytest
 
-from coffee_curator.ingestion import unspecialty
+from coffee_curator.ingestion import normalization
 from coffee_curator.ingestion.models import Roastery
 
 
@@ -11,7 +11,9 @@ def test_coffee_events_select_the_seller_as_a_roastery(event: str) -> None:
         "company": "EXAMPLE",
     }
 
-    assert unspecialty.select_roastery(listing) == Roastery("EXAMPLE", "예시 로스터리")
+    assert normalization.select_roastery(listing) == Roastery(
+        "EXAMPLE", "예시 로스터리"
+    )
 
 
 def test_special_pick_excludes_the_seller() -> None:
@@ -20,7 +22,7 @@ def test_special_pick_excludes_the_seller() -> None:
         "company": "EXAMPLE",
     }
 
-    assert unspecialty.select_roastery(listing) is None
+    assert normalization.select_roastery(listing) is None
 
 
 @pytest.mark.parametrize(
@@ -38,11 +40,13 @@ def test_promotion_and_sale_period_are_removed_from_the_roastery_name(
 ) -> None:
     listing: dict[str, object] = {"title": title, "company": "EXAMPLE"}
 
-    assert unspecialty.select_roastery(listing) == Roastery("EXAMPLE", "예시 로스터리")
+    assert normalization.select_roastery(listing) == Roastery(
+        "EXAMPLE", "예시 로스터리"
+    )
 
 
 @pytest.mark.parametrize(
     "category", ["single-origin", "special-single", "blend", "unspecialty-blend"]
 )
 def test_both_single_origin_and_both_blend_categories_are_beans(category: str) -> None:
-    assert unspecialty.is_bean(category)
+    assert normalization.is_bean(category)

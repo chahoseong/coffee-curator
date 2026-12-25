@@ -21,6 +21,23 @@ def _event(snapshot: Snapshot, level: int, event: str, **context: object) -> Non
     logger.log(level, event, extra={"run_id": snapshot.id, "context": context})
 
 
+def _category_groups(
+    snapshot: Snapshot, catalog: unspecialty.Catalog
+) -> dict[str, list[CategoryReference]]:
+    for issue in catalog.issues:
+        _event(snapshot, logging.WARNING, "invalid_catalog_reference", **asdict(issue))
+
+    groups = unspecialty.group_references(catalog.references)
+    _event(
+        snapshot,
+        logging.INFO,
+        "catalog_saved",
+        categories=len(groups),
+        invalid_references=len(catalog.issues),
+    )
+    return groups
+
+
 def _collect_category(
     snapshot: Snapshot, index: int, references: list[CategoryReference]
 ) -> Outcome:
@@ -38,9 +55,7 @@ def _collect_category(
         )
         return Outcome(ref.slug, ref.url, tuple(references), None, failure)
 
-    resource = snapshots.save(
-        snapshot, snapshots.category_path(index), ref.url, category.document
-    )
+    resource = snapshots.save_category(snapshot, index, ref, category)
     outcome = Outcome(
         ref.slug, ref.url, tuple(references), resource, None, category.product_count
     )
@@ -69,29 +84,17 @@ def run(snapshot_root: Path = snapshots.DEFAULT_ROOT) -> CollectResult:
         stage, target = "fetch_catalog", "catalog"
         catalog = unspecialty.fetch_catalog()
         stage = "save_catalog"
-        catalog_resource = snapshots.save(
-            snapshot, "catalog.json", unspecialty.CATALOG_URL, catalog.document
-        )
-        for issue in catalog.issues:
-            _event(
-                snapshot, logging.WARNING, "invalid_catalog_reference", **asdict(issue)
-            )
-
-        groups = unspecialty.group_references(catalog.references)
-        _event(
-            snapshot,
-            logging.INFO,
-            "catalog_saved",
-            categories=len(groups),
-            invalid_references=len(catalog.issues),
-        )
+        catalog_resource = snapshots.save_catalog(snapshot, catalog)
+        groups = _category_groups(snapshot, catalog)
         outcomes: list[Outcome] = []
         stage = "collect_category"
         for index, refs in enumerate(groups.values(), start=1):
             target = refs[0].slug
             outcomes.append(_collect_category(snapshot, index, refs))
         stage, target = "publish_manifest", "snapshot"
-        snapshots.finalize(snapshot, catalog_resource, outcomes, catalog.issues)
+        status = snapshots.finalize(
+            snapshot, catalog_resource, outcomes, catalog.issues
+        )
     except unspecialty.SourceError as error:
         failure = Failure.from_source(error)
     except OSError:
@@ -103,7 +106,6 @@ def run(snapshot_root: Path = snapshots.DEFAULT_ROOT) -> CollectResult:
         error_type = type(error).__name__
     else:
         failed = sum(outcome.failure is not None for outcome in outcomes)
-        status = "incomplete" if failed or catalog.issues else "complete"
         _event(
             snapshot,
             logging.INFO,

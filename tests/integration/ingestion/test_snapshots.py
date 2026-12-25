@@ -88,3 +88,30 @@ def test_offline_inspection_rejects_inconsistent_originals_and_metadata_with_a_r
     assert inspected.status == "invalid"
     assert inspected.problem is not None
     assert inspected.problem.split(":", 1)[0] == reason
+
+
+@pytest.mark.parametrize("resource_kind", ["catalog", "category"])
+def test_a_changed_resource_is_rejected_even_if_inspection_already_succeeded(
+    resource_kind: str, tmp_path: Path, catalog_api: UnspecialtyHTTP
+) -> None:
+    snapshot = collect.run(tmp_path).snapshot
+    inspected = snapshots.inspect(tmp_path, snapshot.id)
+    assert inspected.status == "complete"
+    resource = (
+        inspected.catalog
+        if resource_kind == "catalog"
+        else inspected.categories[0].resource
+    )
+    assert resource is not None
+
+    path = snapshot.path / resource.path
+    path.write_bytes(path.read_bytes() + b"\n")
+
+    with pytest.raises(snapshots.ReadError) as caught:
+        if resource_kind == "catalog":
+            snapshots.read_catalog(snapshot.path, inspected)
+        else:
+            list(snapshots.read_categories(snapshot.path, inspected))
+
+    assert caught.value.path == resource.path
+    assert caught.value.reason == "file_changed_after_inspection"

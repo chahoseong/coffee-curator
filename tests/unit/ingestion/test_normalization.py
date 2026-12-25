@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from coffee_curator.ingestion import unspecialty as source
+from coffee_curator.ingestion import normalization
 from coffee_curator.ingestion.models import (
     CoffeeProduct,
     Origin,
@@ -13,7 +13,7 @@ from coffee_curator.ingestion.models import (
 
 
 def normalize(category: str = "single-origin", **fields: object) -> CoffeeProduct:
-    return source.coffee_product(
+    return normalization.coffee_product(
         Source(
             snapshot_id="snapshot",
             path="categories/001.json",
@@ -215,7 +215,7 @@ def test_an_absent_score_omits_the_gauge_even_if_the_scale_is_wrong(
 
 
 def test_a_reported_score_requires_a_five_point_scale() -> None:
-    with pytest.raises(source.ProductError) as caught:
+    with pytest.raises(normalization.ProductError) as caught:
         normalize(detail={"gauges": [{"label": "산미", "value": 3, "max": 6}]})
 
     assert caught.value.field == "detail.gauges[0].max"
@@ -248,7 +248,7 @@ def test_blank_composition_leaves_the_blend_without_components() -> None:
 def test_a_trailing_separator_must_not_create_an_empty_blend_component(
     label: str,
 ) -> None:
-    with pytest.raises(source.ProductError) as caught:
+    with pytest.raises(normalization.ProductError) as caught:
         normalize("blend", detail={"specs": [{"label": label, "value": "Lot A 50% /"}]})
 
     assert caught.value.reason == "empty_component"
@@ -257,7 +257,7 @@ def test_a_trailing_separator_must_not_create_an_empty_blend_component(
 
 @pytest.mark.parametrize("value", ["Lot A 101%", "Lot A -1%", "Lot A unknown%"])
 def test_invalid_ratios_identify_the_failing_component(value: str) -> None:
-    with pytest.raises(source.ProductError) as caught:
+    with pytest.raises(normalization.ProductError) as caught:
         normalize(
             "blend",
             detail={"specs": [{"label": "구성", "value": f"Lot B 20% / {value}"}]},
@@ -270,7 +270,7 @@ def test_invalid_ratios_identify_the_failing_component(value: str) -> None:
 
 @pytest.mark.parametrize("bad", [-1, 6, True, "3"])
 def test_malformed_gauge_identifies_the_offending_value(bad: object) -> None:
-    with pytest.raises(source.ProductError) as caught:
+    with pytest.raises(normalization.ProductError) as caught:
         normalize(detail={"gauges": [{"label": "산미", "value": bad, "max": 5}]})
     assert caught.value.field == "detail.gauges[0].value"
     assert caught.value.value == bad

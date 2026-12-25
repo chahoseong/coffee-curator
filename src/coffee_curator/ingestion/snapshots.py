@@ -2,7 +2,8 @@
 
 import json
 import re
-from dataclasses import asdict, dataclass
+from collections.abc import Iterator, Sequence
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -15,6 +16,7 @@ from .unspecialty import CategoryReference, SourceDocument
 DEFAULT_ROOT = Path("data/unspecialty/snapshots")
 _ID = re.compile(r"[0-9]{8}T[0-9]{6}Z-[0-9a-f]{32}")
 _CODE = re.compile(r"[a-z_]{1,60}")
+_CATALOG = "catalog.json"
 _MANIFEST = "manifest.json"
 
 
@@ -72,6 +74,46 @@ class Inspection:
     catalog_issues: tuple[unspecialty.CatalogIssue, ...] = ()
     warnings: tuple[CountWarning, ...] = ()
     problem: str | None = None
+    catalog: Resource | None = field(default=None, repr=False, compare=False)
+
+
+class ReadError(ValueError):
+    """Saved bytes no longer match the inspected resource."""
+
+    def __init__(self, path: str, reason: str) -> None:
+        super().__init__(reason)
+        self.path = path
+        self.reason = reason
+
+
+def _read_json(directory: Path, resource: Resource) -> dict[str, object]:
+    relative, digest = resource.path, resource.sha256
+    body = (directory / relative).read_bytes()
+    if sha256(body).hexdigest() != digest:
+        raise ReadError(relative, "file_changed_after_inspection")
+    value: object = json.loads(body)
+    if not isinstance(value, dict):
+        raise ReadError(relative, "expected_object")
+    return value
+
+
+def read_catalog(directory: Path, inspected: Inspection) -> dict[str, object]:
+    if inspected.status != "complete" or inspected.catalog is None:
+        raise ReadError(_CATALOG, "missing_resource")
+    return _read_json(directory, inspected.catalog)
+
+
+def read_categories(
+    directory: Path, inspected: Inspection
+) -> Iterator[tuple[Outcome, Resource, dict[str, object]]]:
+    """Verify each body against its inspected digest immediately before use."""
+    if inspected.status != "complete":
+        raise ReadError(_MANIFEST, inspected.problem or inspected.status)
+    for outcome in inspected.categories:
+        resource = outcome.resource
+        if resource is None:
+            raise ReadError(outcome.slug, "missing_resource")
+        yield outcome, resource, _read_json(directory, resource)
 
 
 class InvalidSnapshot(ValueError):
@@ -90,11 +132,13 @@ def reserve(snapshot: Snapshot) -> None:
     (snapshot.path / "categories").mkdir()
 
 
-def category_path(index: int) -> str:
+def _category_path(index: int) -> str:
     return f"categories/{index:03}.json"
 
 
-def save(snapshot: Snapshot, path: str, url: str, document: SourceDocument) -> Resource:
+def _save(
+    snapshot: Snapshot, path: str, url: str, document: SourceDocument
+) -> Resource:
     download = document.download
     with (snapshot.path / path).open("xb") as stream:
         stream.write(download.body)
@@ -109,6 +153,19 @@ def save(snapshot: Snapshot, path: str, url: str, document: SourceDocument) -> R
     )
 
 
+def save_catalog(snapshot: Snapshot, catalog: unspecialty.Catalog) -> Resource:
+    return _save(snapshot, _CATALOG, unspecialty.CATALOG_URL, catalog.document)
+
+
+def save_category(
+    snapshot: Snapshot,
+    index: int,
+    reference: CategoryReference,
+    category: unspecialty.Category,
+) -> Resource:
+    return _save(snapshot, _category_path(index), reference.url, category.document)
+
+
 def count_warning(outcome: Outcome) -> CountWarning | None:
     counts = [ref.count for ref in outcome.references]
     if outcome.product_count is None or None in counts:
@@ -119,17 +176,25 @@ def count_warning(outcome: Outcome) -> CountWarning | None:
     return None
 
 
+def _status(
+    outcomes: Sequence[Outcome], issues: tuple[unspecialty.CatalogIssue, ...]
+) -> Literal["complete", "incomplete"]:
+    if issues or any(outcome.failure for outcome in outcomes):
+        return "incomplete"
+    return "complete"
+
+
+def _warnings(outcomes: Sequence[Outcome]) -> tuple[CountWarning, ...]:
+    return tuple(warning for outcome in outcomes if (warning := count_warning(outcome)))
+
+
 def finalize(
     snapshot: Snapshot,
     catalog: Resource,
     outcomes: list[Outcome],
     issues: tuple[unspecialty.CatalogIssue, ...],
-) -> None:
-    status = (
-        "incomplete"
-        if issues or any(outcome.failure for outcome in outcomes)
-        else "complete"
-    )
+) -> Literal["complete", "incomplete"]:
+    status = _status(outcomes, issues)
     manifest = {
         "schema_version": 1,
         "snapshot_id": snapshot.id,
@@ -139,11 +204,7 @@ def finalize(
         "catalog": asdict(catalog),
         "categories": [asdict(outcome) for outcome in outcomes],
         "catalog_issues": [asdict(issue) for issue in issues],
-        "warnings": [
-            asdict(warning)
-            for outcome in outcomes
-            if (warning := count_warning(outcome))
-        ],
+        "warnings": [asdict(warning) for warning in _warnings(outcomes)],
     }
     target = snapshot.path / _MANIFEST
     if target.exists():
@@ -153,6 +214,7 @@ def finalize(
         json.dump(manifest, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
     draft.rename(target)
+    return status
 
 
 def _object(value: object, problem: str) -> dict[str, object]:
@@ -267,7 +329,7 @@ def _read_category(
         )
     if resource is None or failure is not None or not _nonnegative(count):
         raise InvalidSnapshot(problem)
-    saved, body = _read_resource(path, resource, category_path(index), ref.url)
+    saved, body = _read_resource(path, resource, _category_path(index), ref.url)
     try:
         category = unspecialty.parse_category(
             unspecialty.Download(body, saved.fetched_at, saved.attempts), ref.slug
@@ -299,7 +361,7 @@ def _inspect_finalized(path: Path, manifest: Path) -> Inspection:
         raise InvalidSnapshot("invalid_manifest_metadata")
 
     saved, body = _read_resource(
-        path, data.get("catalog"), "catalog.json", unspecialty.CATALOG_URL
+        path, data.get("catalog"), _CATALOG, unspecialty.CATALOG_URL
     )
     try:
         catalog = unspecialty.parse_catalog(
@@ -322,19 +384,13 @@ def _inspect_finalized(path: Path, manifest: Path) -> Inspection:
             zip(categories, groups.values(), strict=True), start=1
         )
     )
-    warnings = tuple(
-        warning for outcome in outcomes if (warning := count_warning(outcome))
-    )
-    status: Literal["complete", "incomplete"] = (
-        "incomplete"
-        if catalog.issues or any(outcome.failure for outcome in outcomes)
-        else "complete"
-    )
+    warnings = _warnings(outcomes)
+    status = _status(outcomes, catalog.issues)
     if data.get("status") != status or data.get("warnings") != [
         asdict(warning) for warning in warnings
     ]:
         raise InvalidSnapshot("manifest_result_mismatch")
-    return Inspection(status, outcomes, catalog.issues, warnings)
+    return Inspection(status, outcomes, catalog.issues, warnings, catalog=saved)
 
 
 def inspect(root: Path, snapshot_id: str) -> Inspection:
