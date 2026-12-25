@@ -14,7 +14,7 @@ Structurizr Local의 [Multi-workspace 모드](https://docs.structurizr.com/local
 Docker Desktop에서 Linux 컨테이너 엔진을 실행한 뒤 저장소 루트에서 다음 명령을 실행한다.
 
 ```sh
-docker compose up -d
+docker compose up -d structurizr
 ```
 
 [Structurizr Local](http://localhost:8080)에서 Workspace를 선택한 뒤 **Diagrams**를 열거나 위 표의 링크를 사용한다. 루트의 [compose.yaml](../../compose.yaml)은 `docs/diagrams/`를 데이터 디렉터리로 마운트하고 `127.0.0.1:8080`에만 포트를 공개한다. 디렉터리 이름 앞의 숫자는 Workspace ID이므로 새 Workspace에는 사용하지 않은 번호를 부여한다.
@@ -22,7 +22,7 @@ docker compose up -d
 종료할 때는 저장소 루트에서 다음 명령을 실행한다.
 
 ```sh
-docker compose down
+docker compose stop structurizr
 ```
 
 ## DSL 수정 및 검증

@@ -1,4 +1,4 @@
-"""Console commands for Collect and local snapshot inspection."""
+"""Local ingestion commands."""
 
 import argparse
 import json
@@ -7,7 +7,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import collect, snapshots
+from . import collect, snapshots, transform
 from .snapshots import Failure, Inspection
 
 
@@ -28,7 +28,7 @@ class _JsonFormatter(logging.Formatter):
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="coffee-curator", description="Collect original Unspecialty data."
+        prog="coffee-curator", description="Collect and transform Unspecialty data."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     collect_parser = commands.add_parser(
@@ -47,7 +47,21 @@ def _parser() -> argparse.ArgumentParser:
         "inspect", help="Verify a local snapshot and show its status."
     )
     inspect_parser.add_argument("id", help="Snapshot ID printed by collect.")
-    for command in (collect_parser, inspect_parser):
+    transform_parser = commands.add_parser(
+        "transform",
+        help="Replace the current PostgreSQL products from a complete local snapshot.",
+        description="Replace current products only after all selected beans have been normalized.",
+        epilog=(
+            "Connect to local PostgreSQL as coffee_curator using PGPASSWORD and "
+            "PGPORT (default 5432). On failure, check stderr or "
+            f"{transform.ERROR_FILE.as_posix()} for the latest failed run."
+        ),
+    )
+    transform_parser.add_argument("id", help="Snapshot ID printed by collect.")
+    transform_parser.add_argument(
+        "--log-level", choices=("INFO", "DEBUG"), default="INFO"
+    )
+    for command in (collect_parser, inspect_parser, transform_parser):
         command.add_argument(
             "--snapshot-root",
             type=Path,
@@ -100,6 +114,62 @@ def _show(root: Path, snapshot_id: str, result: Inspection) -> int:
     return 2 if result.problem == "invalid_snapshot_id" else 1
 
 
+def _transform(root: Path, snapshot_id: str) -> int:
+    result = transform.run(snapshot_id, root)
+    logger = logging.getLogger(transform.__name__)
+    invalid_id = any(
+        issue.get("reason") == "invalid_snapshot_id" for issue in result.failures
+    )
+    context = {
+        "snapshot_id": None if invalid_id else snapshot_id,
+        "total": result.total,
+        "excluded": result.excluded,
+        "transformed": result.transformed,
+        "failures": len(result.failures),
+        "replaced": result.replaced,
+    }
+    print(f"Run ID: {result.run_id}")
+    print(
+        f"Total: {result.total}, excluded: {result.excluded}, transformed: {result.transformed}, failures: {len(result.failures)}"
+    )
+    print(f"Database replaced: {'yes' if result.replaced else 'no'}")
+    if not result.failures:
+        logger.info(
+            "transform_finished", extra={"run_id": result.run_id, "context": context}
+        )
+        return 0
+
+    report = transform.ERROR_FILE
+    records = [
+        logger.makeRecord(
+            logger.name,
+            logging.ERROR,
+            __file__,
+            0,
+            "transform_failed",
+            (),
+            None,
+            extra={"run_id": result.run_id, "context": {**context, **problem}},
+        )
+        for problem in result.failures
+    ]
+    for record in records:
+        logger.handle(record)
+    try:
+        report.parent.mkdir(parents=True, exist_ok=True)
+        with report.open("w", encoding="utf-8") as stream:
+            for record in records:
+                stream.write(_JsonFormatter().format(record) + "\n")
+        print(f"Diagnostics: {report}")
+    except OSError:
+        print(
+            "Cannot write diagnostics. Check the data directory permissions.",
+            file=sys.stderr,
+        )
+        return 1
+    return 2 if result.failures[0]["kind"] == "input" else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     root: Path = args.snapshot_root
@@ -116,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
     run_logger.propagate = False
     run_logger.addHandler(handler)
     try:
+        if args.command == "transform":
+            return _transform(root, args.id)
         result = collect.run(root)
     finally:
         run_logger.removeHandler(handler)

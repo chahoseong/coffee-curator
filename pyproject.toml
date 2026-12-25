@@ -3,7 +3,9 @@ name = "coffee-curator"
 version = "0.1.0"
 description = "A coffee bean recommendation project"
 requires-python = ">=3.14,<3.15"
-dependencies = []
+dependencies = [
+    "psycopg[binary]>=3.3,<4",
+]
 
 [project.scripts]
 coffee-curator = "coffee_curator.ingestion.cli:main"
