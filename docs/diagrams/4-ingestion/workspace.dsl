@@ -15,7 +15,7 @@ workspace "Coffee Curator — Ingestion" "원두 자료 수집, 상품 정보 �
             snapshots = container "Snapshot Store" "원본 상품 자료를 수집 시점별로 보존한다." "File System Directory" {
                 tags "Snapshot"
             }
-            products = container "Product Database" "정제된 상품 정보와 출처를 버전별로 관리한다." "PostgreSQL" {
+            products = container "Product Database" "정제된 원두 상품 정보와 출처를 저장하고 검색 인덱스 구축에 필요한 데이터를 제공한다." "PostgreSQL" {
                 tags "Database"
             }
             vectors = container "Vector Database" "검색 문서와 임베딩 벡터를 저장하고 상품 정보와의 연결을 유지한다." "Weaviate" {
