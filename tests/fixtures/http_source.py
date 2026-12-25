@@ -1,65 +1,67 @@
-"""Serve versioned source bytes at urllib's I/O boundary, without opening a socket."""
+"""Serve versioned Unspecialty fixtures through httpx2.MockTransport without sockets."""
 
-from contextlib import closing
 from dataclasses import dataclass, field
-from email.message import Message
-from io import BytesIO
 from pathlib import Path
-from unittest.mock import Mock
-from urllib.request import OpenerDirector, Request
 
+import httpx2
 import pytest
 
-from coffee_curator.ingestion import unspecialty
+from coffee_curator.ingestion.unspecialty import client as unspecialty_client
 
 CATALOG = "https://api.unspecialty.com/ai/catalog.json"
 BLEND = "https://api.unspecialty.com/ai/products/blend.json"
 SINGLE = "https://api.unspecialty.com/ai/products/single-origin.json"
-type Response = bytes | BaseException | Mock
-
-
-def json_response(body: bytes, content_type: str = "application/json") -> Mock:
-    headers = Message()
-    headers["Content-Type"] = content_type
-    return Mock(
-        status=200,
-        headers=headers,
-        length=len(body),
-        read=Mock(side_effect=BytesIO(body).read),
-    )
+type Reply = bytes | httpx2.Response | BaseException
 
 
 @dataclass
 class UnspecialtyHTTP:
-    replies: dict[str, Response | list[Response]] = field(default_factory=dict)
+    replies: dict[str, Reply | list[Reply]] = field(default_factory=dict)
     requests: list[str] = field(default_factory=list)
     waits: list[float] = field(default_factory=list)
 
-    def open(self, request: Request, *, timeout: float) -> closing[Mock]:
-        url = request.full_url
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
+        url = str(request.url)
         self.requests.append(url)
-        assert request.get_method() == "GET"
+        assert request.method == "GET"
         if url not in self.replies:
             pytest.fail(
-                "Unexpected HTTP request; provide an Unspecialty response or work offline"
+                f"Unexpected HTTP request to {url}; configure replies or work offline"
             )
-        response = self.replies[url]
-        if isinstance(response, list):
-            if not response:
-                pytest.fail("The expected sequence of HTTP replies is exhausted")
-            response = response.pop(0)
-        if isinstance(response, BaseException):
-            raise response
-        return closing(
-            json_response(response) if isinstance(response, bytes) else response
+        reply = self.replies[url]
+        if isinstance(reply, list):
+            if not reply:
+                pytest.fail(f"Configured HTTP replies exhausted for {url}")
+            reply = reply.pop(0)
+        if isinstance(reply, BaseException):
+            raise reply
+        if isinstance(reply, httpx2.Response):
+            return reply
+        return httpx2.Response(
+            200, content=reply, headers={"Content-Type": "application/json"}
         )
+
+    @property
+    def transport(self) -> httpx2.MockTransport:
+        return httpx2.MockTransport(self.handle)
 
 
 @pytest.fixture
 def http(monkeypatch: pytest.MonkeyPatch) -> UnspecialtyHTTP:
     source = UnspecialtyHTTP()
-    monkeypatch.setattr(OpenerDirector, "open", source.open)
-    monkeypatch.setattr(unspecialty, "_sleep", source.waits.append)
+    original_init = unspecialty_client.UnspecialtyClient.__init__
+
+    def patched_init(
+        self: unspecialty_client.UnspecialtyClient,
+        *,
+        transport: httpx2.BaseTransport | None = None,
+    ) -> None:
+        original_init(self, transport=transport or source.transport)
+
+    monkeypatch.setattr(unspecialty_client.UnspecialtyClient, "__init__", patched_init)
+    monkeypatch.setattr(
+        "coffee_curator.ingestion.unspecialty.client.time.sleep", source.waits.append
+    )
     return source
 
 

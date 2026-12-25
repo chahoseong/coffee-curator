@@ -1,4 +1,4 @@
-"""Index depends on dense embeddings and complete replacement, independent of vendors."""
+"""Ports that decouple indexing from embedding and vector store vendors."""
 
 from dataclasses import dataclass
 from typing import Protocol
@@ -19,13 +19,11 @@ class Embedder(Protocol):
 class SearchIndex(Protocol):
     def check_ready(self) -> None: ...
 
-    def replace(self, documents: list[EmbeddedDocument]) -> str | None:
-        """Publish a verified set and optionally report a post-publication cleanup warning."""
-        ...
+    def replace(self, documents: list[EmbeddedDocument]) -> None: ...
 
 
 class IndexFailure(Exception):
-    """Only controlled codes and source identifiers cross the CLI boundary."""
+    """Structured failure raised across the Index boundary."""
 
     def __init__(
         self,
@@ -34,17 +32,11 @@ class IndexFailure(Exception):
         *,
         kind: str = "external_dependency",
         document: Document | None = None,
-        attempts: int = 1,
         status: int | None = None,
-        replacement: str = "unchanged",
-        collection: str | None = None,
     ) -> None:
         super().__init__(reason)
         self.stage = stage
         self.reason = reason
         self.kind = kind
         self.document = document
-        self.attempts = attempts
         self.status = status
-        self.replacement = replacement
-        self.collection = collection

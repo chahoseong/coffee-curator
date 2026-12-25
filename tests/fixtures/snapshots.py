@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from coffee_curator.ingestion import collect, snapshots
+from coffee_curator.ingestion import collect
+from coffee_curator.ingestion.adapters import snapshots
 
 from .http_source import CATALOG, UnspecialtyHTTP
 

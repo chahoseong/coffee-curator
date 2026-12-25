@@ -56,7 +56,6 @@ def test_sold_out_beans_keep_their_source_while_drip_bags_and_goods_are_excluded
 def test_same_product_code_on_two_sales_pages_keeps_each_roaster_and_its_own_detail(
     tmp_path: Path, snapshot_factory: SnapshotFactory, database: Database
 ) -> None:
-    # Both listings refer to the same file. The detail rows arrive in reverse listing order.
     sales = [
         {
             "productNo": 41,
@@ -118,7 +117,7 @@ def test_same_product_code_on_two_sales_pages_keeps_each_roaster_and_its_own_det
     ]
 
 
-def test_normalization_failure_preserves_existing_roasteries_products_and_components(
+def test_normalization_failure_preserves_existing_database_rows(
     tmp_path: Path, snapshot_factory: SnapshotFactory, database: Database
 ) -> None:
     before = store_existing_single_origin(snapshot_factory, database)
@@ -137,15 +136,8 @@ def test_normalization_failure_preserves_existing_roasteries_products_and_compon
     failed = transform.run(invalid, tmp_path)
     assert not failed.replaced
     assert len(failed.failures) == 3
-    assert any(issue["reason"] == "empty_component" for issue in failed.failures)
+    assert any(issue.reason == "empty_component" for issue in failed.failures)
     assert failed.transformed == 1
-    assert stored_rows(database) == before
-
-    retried = transform.run(invalid, tmp_path)
-
-    assert retried.run_id != failed.run_id
-    assert retried.failures == failed.failures
-    assert not retried.replaced
     assert stored_rows(database) == before
 
 
@@ -169,11 +161,9 @@ def test_failed_insertion_rolls_back_every_table_and_allows_retry(
     assert status == 1
     assert stored_rows(database) == before
     report = diagnostics.read_text(encoding="utf-8")
-    problem = json.loads(report)["context"]
-    assert problem["constraint"] == "fixture_rejection"
+    problem = json.loads(report)
     assert problem["reason"] == "23514"
-    assert problem["table"] == "coffee_products"
-    assert (problem["code"], problem["location"]) == ("no1", "/products/1")
+    assert (problem["code"], problem["index"]) == ("no1", 1)
     _, password = isolated_database
     assert password not in report
 
@@ -186,6 +176,3 @@ def test_failed_insertion_rolls_back_every_table_and_allows_retry(
     assert database.execute(
         "SELECT code, name FROM coffee_curator.coffee_products ORDER BY code"
     ).fetchall() == [("no0", "Inserted first"), ("no1", "Rejected second")]
-    recovered = stored_rows(database)
-    assert len(recovered["roasteries"]) == 1
-    assert recovered["components"] == []

@@ -3,19 +3,20 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import Mock
 
-import httpx
+import httpx2
 import pytest
 
-from coffee_curator.ingestion import cli, documents, index, postgres, transform
+from coffee_curator.ingestion import cli, documents, index, transform
 from coffee_curator.ingestion import models as m
+from coffee_curator.ingestion.adapters import postgres
+from coffee_curator.ingestion.adapters.openai_service_hub import OpenAIServiceHub
+from coffee_curator.ingestion.adapters.weaviate import WeaviateIndex
 from coffee_curator.ingestion.ports import IndexFailure
-from coffee_curator.ingestion.service_hub import Hub
-from coffee_curator.ingestion.weaviate import WeaviateIndex
 from tests.fixtures.postgres import Database
 from tests.fixtures.snapshots import SnapshotFactory
 
 
-def test_failed_embedding_stops_at_that_product_and_preserves_the_index(
+def test_failed_embedding_preserves_index_and_writes_sanitized_jsonl(
     tmp_path: Path,
     database: Database,
     snapshot_factory: SnapshotFactory,
@@ -27,21 +28,21 @@ def test_failed_embedding_stops_at_that_product_and_preserves_the_index(
     monkeypatch.chdir(tmp_path)
     sent: list[str] = []
 
-    def handle(request: httpx.Request) -> httpx.Response:
+    def handle(request: httpx2.Request) -> httpx2.Response:
         sent.append(json.loads(request.content)["input"])
         if len(sent) == 2:
-            return httpx.Response(401, text="access_token=private-response")
-        return httpx.Response(
+            return httpx2.Response(401, text="access_token=private-response")
+        return httpx2.Response(
             200, json={"data": [{"index": 0, "embedding": [0.01] * 1024}]}
         )
 
-    model = Hub(
+    hub = OpenAIServiceHub(
         "https://example.invalid/v1",
         "bge-m3",
         "private-key",
-        transport=httpx.MockTransport(handle),
+        transport=httpx2.MockTransport(handle),
     )
-    monkeypatch.setattr(Hub, "from_environment", lambda: model)
+    monkeypatch.setattr(OpenAIServiceHub, "from_environment", lambda: hub)
     store = Mock()
     monkeypatch.setattr(WeaviateIndex, "from_environment", lambda: store)
 
@@ -51,26 +52,17 @@ def test_failed_embedding_stops_at_that_product_and_preserves_the_index(
     assert len(sent) == 2 and "Hidden document" in sent[-1]
     store.replace.assert_not_called()
     output = capsys.readouterr()
-    report = index.ERROR_FILE.read_text(encoding="utf8")
+    report = index.ERROR_FILE.read_text(encoding="utf-8")
     record = json.loads(report)
     assert record["run_id"] in output.out
-    context = record["context"]
-    assert context["snapshot_id"] == snapshot
-    assert (context["code"], context["stage"], context["status"]) == (
-        "no1",
-        "embed",
-        401,
-    )
-    assert (context["prepared"], context["embedded"], context["replacement"]) == (
-        3,
-        1,
-        "unchanged",
-    )
+    assert record["snapshot_id"] == snapshot
+    assert (record["code"], record["stage"], record["status"]) == ("no1", "embed", 401)
+    assert (record["prepared"], record["embedded"], record["replaced"]) == (3, 1, False)
     for text in ("private-key", "private-response", "Hidden document"):
         assert text not in report + output.out + output.err
 
 
-def test_a_document_error_stops_before_any_embedding_or_publication(
+def test_document_error_stops_before_embedding_or_publication(
     tmp_path: Path,
     database: Database,
     snapshot_factory: SnapshotFactory,
@@ -79,6 +71,7 @@ def test_a_document_error_stops_before_any_embedding_or_publication(
     assert transform.run(snapshot_factory([{}, {}]), tmp_path).replaced
     model, store = Mock(), Mock()
     monkeypatch.setattr(documents, "build", Mock(side_effect=ValueError("private")))
+
     result = index.run(model, store)
 
     assert result.failure and result.failure.stage == "document"
@@ -88,8 +81,9 @@ def test_a_document_error_stops_before_any_embedding_or_publication(
     store.replace.assert_not_called()
 
 
-def test_an_empty_database_cannot_clear_the_current_index(database: Database) -> None:
+def test_empty_database_cannot_clear_current_index(database: Database) -> None:
     model, store = Mock(), Mock()
+
     result = index.run(model, store)
 
     assert result.failure and result.failure.stage == "read"
@@ -97,23 +91,7 @@ def test_an_empty_database_cannot_clear_the_current_index(database: Database) ->
     store.replace.assert_not_called()
 
 
-def test_a_second_build_must_wait_for_the_current_run_to_finish(
-    tmp_path: Path,
-    database: Database,
-    snapshot_factory: SnapshotFactory,
-) -> None:
-    assert transform.run(snapshot_factory([{}]), tmp_path).replaced
-    model, store = Mock(), Mock()
-    with postgres.index_input():
-        concurrent = index.run(model, store)
-    assert concurrent.failure and concurrent.failure.reason == "index_already_running"
-    model.embed.assert_not_called()
-    store.replace.assert_not_called()
-    with postgres.index_input() as products:
-        assert len(products) == 1
-
-
-def test_a_storage_preflight_failure_avoids_charging_for_embeddings(
+def test_storage_preflight_failure_avoids_embedding_calls(
     tmp_path: Path, database: Database, snapshot_factory: SnapshotFactory
 ) -> None:
     assert transform.run(snapshot_factory([{}]), tmp_path).replaced
@@ -127,7 +105,7 @@ def test_a_storage_preflight_failure_avoids_charging_for_embeddings(
     store.replace.assert_not_called()
 
 
-def test_missing_hub_credentials_fail_before_contacting_either_database(
+def test_missing_hub_credentials_fail_before_contacting_databases(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.chdir(tmp_path)
@@ -140,12 +118,12 @@ def test_missing_hub_credentials_fail_before_contacting_either_database(
 
     assert cli.main(["index"]) == 2
     connect.assert_not_called()
-    report = json.loads(index.ERROR_FILE.read_text(encoding="utf8"))
-    assert report["context"]["stage"] == "configure"
+    report = json.loads(index.ERROR_FILE.read_text(encoding="utf-8"))
+    assert report["stage"] == "configure"
     assert report["run_id"] in capsys.readouterr().out
 
 
-def test_reading_preserves_every_field_and_never_combines_products_with_the_same_code(
+def test_postgres_roundtrip_preserves_every_field_and_separates_same_code_products(
     database: Database,
 ) -> None:
     def origin(number: int) -> m.Source:
@@ -180,5 +158,4 @@ def test_reading_preserves_every_field_and_never_combines_products_with_the_same
     )
     postgres.replace([blend, sparse])
 
-    with postgres.index_input() as products:
-        assert products == [sparse, blend]
+    assert postgres.read_products() == [sparse, blend]

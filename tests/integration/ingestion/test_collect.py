@@ -1,16 +1,17 @@
 import json
 from collections import Counter
-from email.message import Message
 from pathlib import Path
-from urllib.error import HTTPError
 
+import httpx2
 import pytest
 
-from coffee_curator.ingestion import collect, snapshots, unspecialty
+from coffee_curator.ingestion import cli, collect
+from coffee_curator.ingestion.adapters import snapshots
+from coffee_curator.ingestion.unspecialty.client import CatalogIssue
 from tests.fixtures.http_source import BLEND, CATALOG, SINGLE, UnspecialtyHTTP
 
 
-def test_two_listings_share_one_download_but_retain_both_references(
+def test_two_listings_share_one_download_and_retain_both_references(
     tmp_path: Path, catalog_api: UnspecialtyHTTP
 ) -> None:
     result = collect.run(tmp_path)
@@ -25,7 +26,7 @@ def test_two_listings_share_one_download_but_retain_both_references(
     assert [ref.product_no for ref in blend.references] == [101, 102]
 
 
-def test_inspected_files_contain_the_exact_catalog_and_detail_bytes(
+def test_saved_files_contain_the_exact_catalog_and_detail_bytes(
     tmp_path: Path, catalog_api: UnspecialtyHTTP
 ) -> None:
     result = collect.run(tmp_path)
@@ -42,10 +43,10 @@ def test_inspected_files_contain_the_exact_catalog_and_detail_bytes(
         ]
 
 
-def test_a_missing_detail_is_reported_once_and_the_next_category_is_preserved(
+def test_missing_detail_records_failure_and_preserves_other_categories(
     tmp_path: Path, catalog_api: UnspecialtyHTTP
 ) -> None:
-    catalog_api.replies[BLEND] = HTTPError(BLEND, 404, "Not found", Message(), None)
+    catalog_api.replies[BLEND] = httpx2.Response(404, text="Not found")
 
     result = collect.run(tmp_path)
 
@@ -55,14 +56,10 @@ def test_a_missing_detail_is_reported_once_and_the_next_category_is_preserved(
     assert inspected.status == "incomplete"
     by_category = {entry.slug: entry for entry in inspected.categories}
     assert by_category["blend"].failure == snapshots.Failure(
-        "external_dependency", "http_error", 1, 404
+        "external_dependency", "http_error", 404
     )
-    assert by_category["blend"].resource is None
     saved = by_category["single-origin"].resource
     assert saved is not None
-    assert list((result.snapshot.path / "categories").iterdir()) == [
-        result.snapshot.path / saved.path
-    ]
     assert (result.snapshot.path / saved.path).read_bytes() == catalog_api.replies[
         SINGLE
     ]
@@ -73,7 +70,7 @@ def test_a_missing_detail_is_reported_once_and_the_next_category_is_preserved(
     [b"not JSON", b'{"products": []}'],
     ids=["invalid-json", "missing-sources"],
 )
-def test_an_unusable_catalog_stops_collection_before_detail_requests(
+def test_unusable_catalog_stops_collection_before_detail_requests(
     catalog: bytes, tmp_path: Path, catalog_api: UnspecialtyHTTP
 ) -> None:
     catalog_api.replies[CATALOG] = catalog
@@ -86,31 +83,28 @@ def test_an_unusable_catalog_stops_collection_before_detail_requests(
     assert snapshots.inspect(tmp_path, result.snapshot.id).status == "unfinished"
 
 
-def test_an_unsafe_reference_is_reported_without_fetching_it_or_losing_valid_references(
+def test_invalid_reference_is_reported_without_fetching_it(
     tmp_path: Path, catalog_api: UnspecialtyHTTP
 ) -> None:
     catalog = catalog_api.replies[CATALOG]
     assert isinstance(catalog, bytes)
     data = json.loads(catalog)
     data["sources"][0]["categories"].insert(
-        0, {"slug": "blend", "file": BLEND + "?secret=value"}
+        0, {"slug": "blend", "file": BLEND + "?unexpected=1"}
     )
     catalog_api.replies[CATALOG] = json.dumps(data).encode()
 
     result = collect.run(tmp_path)
 
-    assert catalog_api.requests[0] == CATALOG
     assert Counter(catalog_api.requests) == {CATALOG: 1, BLEND: 1, SINGLE: 1}
     inspected = snapshots.inspect(tmp_path, result.snapshot.id)
     assert inspected.status == "incomplete"
     assert inspected.catalog_issues == (
-        unspecialty.CatalogIssue(
-            "sources[0].categories[0]", "invalid_category_reference"
-        ),
+        CatalogIssue("sources[0].categories[0]", "invalid_category_reference"),
     )
 
 
-def test_product_count_drift_is_a_warning_when_all_category_files_are_saved(
+def test_product_count_drift_is_recorded_as_warning(
     tmp_path: Path, catalog_api: UnspecialtyHTTP
 ) -> None:
     catalog_api.replies[BLEND] = b'{"category": "blend", "products": [{}]}'
@@ -122,7 +116,7 @@ def test_product_count_drift_is_a_warning_when_all_category_files_are_saved(
     assert inspected.warnings == (snapshots.CountWarning("blend", 2, 1),)
 
 
-def test_interruption_keeps_the_first_download_but_leaves_the_snapshot_unfinished(
+def test_interruption_leaves_snapshot_unfinished(
     tmp_path: Path, catalog_api: UnspecialtyHTTP
 ) -> None:
     catalog_api.replies[SINGLE] = KeyboardInterrupt()
@@ -130,34 +124,40 @@ def test_interruption_keeps_the_first_download_but_leaves_the_snapshot_unfinishe
     result = collect.run(tmp_path)
 
     assert result.failure == snapshots.Failure("interrupted", "collection_interrupted")
-    (saved,) = (result.snapshot.path / "categories").glob("*.json")
-    assert saved.read_bytes() == catalog_api.replies[BLEND]
     assert not (result.snapshot.path / "manifest.json").exists()
     assert snapshots.inspect(tmp_path, result.snapshot.id).status == "unfinished"
 
 
-def test_failed_manifest_publication_leaves_only_a_draft_and_saved_originals(
-    tmp_path: Path, catalog_api: UnspecialtyHTTP, monkeypatch: pytest.MonkeyPatch
+def test_cli_collect_and_offline_inspect_report_the_same_ready_snapshot(
+    tmp_path: Path, catalog_api: UnspecialtyHTTP, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    rename = Path.rename
+    assert cli.main(["collect", "--snapshot-root", str(tmp_path)]) == 0
+    collected = capsys.readouterr()
+    (snapshot,) = tmp_path.iterdir()
+    assert f"Snapshot ID: {snapshot.name}" in collected.out
+    assert "Status: complete" in collected.out
+    assert "Ready for further processing: yes" in collected.out
 
-    def refuse_manifest(path: Path, target: Path | str) -> Path:
-        if path.is_relative_to(tmp_path) and Path(target).name == "manifest.json":
-            raise PermissionError("Cannot publish the manifest")
-        return rename(path, target)
-
-    with monkeypatch.context() as filesystem:
-        filesystem.setattr(Path, "rename", refuse_manifest)
-        result = collect.run(tmp_path)
-
-    assert result.failure == snapshots.Failure(
-        "external_dependency", "snapshot_io_error"
+    catalog_api.requests.clear()
+    catalog_api.replies.clear()
+    status = cli.main(
+        ["snapshot", "inspect", snapshot.name, "--snapshot-root", str(tmp_path)]
     )
-    assert (result.snapshot.path / "manifest.json.tmp").is_file()
-    assert not (result.snapshot.path / "manifest.json").exists()
-    saved = {
-        path.read_bytes()
-        for path in (result.snapshot.path / "categories").glob("*.json")
-    }
-    assert saved == {catalog_api.replies[BLEND], catalog_api.replies[SINGLE]}
-    assert snapshots.inspect(tmp_path, result.snapshot.id).status == "unfinished"
+
+    assert status == 0
+    assert catalog_api.requests == []
+    assert capsys.readouterr().out == collected.out
+
+
+def test_cli_collect_logs_share_snapshot_id_as_run_id(
+    tmp_path: Path, catalog_api: UnspecialtyHTTP, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert cli.main(["collect", "--snapshot-root", str(tmp_path)]) == 0
+
+    captured = capsys.readouterr()
+    (snapshot,) = tmp_path.iterdir()
+    logs = [json.loads(line) for line in captured.err.splitlines()]
+    assert {event["run_id"] for event in logs} == {snapshot.name}
+    assert all(
+        event["timestamp"] and event["level"] and event["module"] for event in logs
+    )

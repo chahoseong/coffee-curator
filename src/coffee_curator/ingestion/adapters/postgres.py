@@ -1,14 +1,13 @@
-"""Store and read complete, consistent product sets in PostgreSQL."""
+"""Store and read the normalized coffee product catalog in PostgreSQL."""
 
 import os
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import psycopg
+import psycopg.rows
 
-from .models import (
+from ..models import (
     CoffeeComponent,
     CoffeeProduct,
     Curation,
@@ -37,22 +36,21 @@ _INSERT_COMPONENT = """
 
 
 class StorageError(Exception):
-    def __init__(
-        self,
-        stage: str,
-        code: str,
-        source: Source | None = None,
-        constraint: str | None = None,
-        table: str | None = None,
-        column: str | None = None,
-    ) -> None:
+    def __init__(self, stage: str, code: str, source: Source | None = None) -> None:
         super().__init__(code)
         self.stage = stage
         self.code = code
         self.source = source
-        self.constraint = constraint
-        self.table = table
-        self.column = column
+
+
+def connect() -> psycopg.Connection[tuple[Any, ...]]:
+    return psycopg.connect(
+        host=os.getenv("PGHOST", "127.0.0.1"),
+        port=os.getenv("PGPORT", "55432"),
+        dbname=os.getenv("PGDATABASE", "coffee_curator"),
+        user=os.getenv("PGUSER", "coffee_curator"),
+        connect_timeout=5,
+    )
 
 
 def _insert_product(
@@ -106,61 +104,34 @@ def _insert_product(
         )
 
 
-def connect() -> psycopg.Connection[tuple[Any, ...]]:
-    return psycopg.connect(
-        host=os.getenv("PGHOST", "127.0.0.1"),
-        port=os.getenv("PGPORT", "55432"),
-        dbname=os.getenv("PGDATABASE", "coffee_curator"),
-        user=os.getenv("PGUSER", "coffee_curator"),
-        connect_timeout=5,
-    )
-
-
 def replace(products: list[CoffeeProduct]) -> None:
     if not products:
         raise StorageError("validate", "empty_replacement")
     stage = "connect"
     current: Source | None = None
     try:
-        with (
-            connect() as connection,
-            connection.cursor() as cursor,
-        ):
+        with connect() as connection, connection.cursor() as cursor:
             stage = "initialize"
             cursor.execute("SELECT to_regclass('coffee_curator.coffee_products')")
             if cursor.fetchone() == (None,):
                 cursor.execute(_SCHEMA.read_text(encoding="utf-8"))
             stage = "replace"
-            cursor.execute(
-                "LOCK TABLE coffee_curator.coffee_products IN SHARE ROW EXCLUSIVE MODE"
-            )
             cursor.execute("DELETE FROM coffee_curator.coffee_components")
             cursor.execute("DELETE FROM coffee_curator.coffee_products")
             cursor.execute("DELETE FROM coffee_curator.roasteries")
-            saved: set[str] = set()
+            saved_roasteries: set[str] = set()
             for product in products:
                 current = product.source
-                roastery = product.roastery
-                if roastery.company not in saved:
-                    stage = "insert_roastery"
+                if product.roastery.company not in saved_roasteries:
                     cursor.execute(
                         "INSERT INTO coffee_curator.roasteries (company, name) VALUES (%s,%s)",
-                        (roastery.company, roastery.name),
+                        (product.roastery.company, product.roastery.name),
                     )
-                    saved.add(roastery.company)
-                stage = "insert_product_and_components"
+                    saved_roasteries.add(product.roastery.company)
                 _insert_product(cursor, product)
             current = None
-            stage = "commit"
     except psycopg.Error as exc:
-        raise StorageError(
-            stage,
-            exc.sqlstate or type(exc).__name__,
-            current,
-            exc.diag.constraint_name,
-            exc.diag.table_name,
-            exc.diag.column_name,
-        ) from exc
+        raise StorageError(stage, exc.sqlstate or type(exc).__name__, current) from exc
     except (OSError, ValueError) as exc:
         raise StorageError(stage, type(exc).__name__, current) from exc
 
@@ -238,63 +209,34 @@ def _product(row: dict[str, Any], components: list[CoffeeComponent]) -> CoffeePr
     )
 
 
-def _read_products(
-    connection: psycopg.Connection[tuple[Any, ...]],
-) -> list[CoffeeProduct]:
-    with (
-        connection.transaction(),
-        connection.cursor(row_factory=psycopg.rows.dict_row) as cursor,
-    ):
-        cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        groups: dict[tuple[int, str], list[CoffeeComponent]] = {}
-        cursor.execute("""
-            SELECT * FROM coffee_curator.coffee_components
-            ORDER BY product_no,code,position
-        """)
-        for row in cursor:
-            groups.setdefault((row["product_no"], row["code"]), []).append(
-                _component(row)
-            )
-        cursor.execute("""
-            SELECT p.*,r.name AS roastery_name
-            FROM coffee_curator.coffee_products p
-            LEFT JOIN coffee_curator.roasteries r USING (company)
-            ORDER BY p.product_no,p.code
-        """)
-        products = []
-        for row in cursor:
-            if not row["roastery_name"]:
-                raise StorageError("read", "missing_roastery")
-            products.append(
+def read_products() -> list[CoffeeProduct]:
+    stage = "connect"
+    try:
+        with (
+            connect() as connection,
+            connection.cursor(row_factory=psycopg.rows.dict_row) as cursor,
+        ):
+            stage = "read"
+            groups: dict[tuple[int, str], list[CoffeeComponent]] = {}
+            cursor.execute("""
+                SELECT * FROM coffee_curator.coffee_components
+                ORDER BY product_no, code, position
+            """)
+            for row in cursor:
+                groups.setdefault((row["product_no"], row["code"]), []).append(
+                    _component(row)
+                )
+            cursor.execute("""
+                SELECT p.*, r.name AS roastery_name
+                FROM coffee_curator.coffee_products p
+                JOIN coffee_curator.roasteries r USING (company)
+                ORDER BY p.product_no, p.code
+            """)
+            return [
                 _product(row, groups.pop((row["product_no"], row["code"]), []))
-            )
-        if groups:
-            raise StorageError("read", "orphan_components")
-        return products
-
-
-@contextmanager
-def index_input() -> Iterator[list[CoffeeProduct]]:
-    """Hold the session lock for one build, but finish the read transaction before HTTP."""
-    try:
-        connection = connect()
-    except (OSError, ValueError) as error:
-        raise StorageError("connect", type(error).__name__) from error
-    except psycopg.Error as error:
-        raise StorageError("connect", error.sqlstate or type(error).__name__) from error
-    try:
-        try:
-            connection.autocommit = True
-            lock = connection.execute(
-                "SELECT pg_try_advisory_lock(hashtextextended('coffee_curator.index',0))"
-            ).fetchone()
-            if not lock or not lock[0]:
-                raise StorageError("lock", "index_already_running")
-            products = _read_products(connection)
-        except psycopg.Error as error:
-            raise StorageError(
-                "read", error.sqlstate or type(error).__name__
-            ) from error
-        yield products
-    finally:
-        connection.close()
+                for row in cursor
+            ]
+    except psycopg.Error as exc:
+        raise StorageError(stage, exc.sqlstate or type(exc).__name__) from exc
+    except (OSError, ValueError) as exc:
+        raise StorageError(stage, type(exc).__name__) from exc

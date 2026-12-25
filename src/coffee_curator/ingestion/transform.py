@@ -1,17 +1,18 @@
-"""Run Transform synchronously against a complete, read-only local snapshot."""
+"""Transform a complete local snapshot into normalized PostgreSQL coffee products."""
 
+import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
-from . import diagnostics, linking, normalization, postgres, snapshots
+from .adapters import postgres, snapshots
 from .models import CoffeeProduct
-from .normalization import ProductError
+from .unspecialty import normalize
+from .unspecialty.normalize import NormalizationFailure, ProductError
 
 logger = logging.getLogger(__name__)
 ERROR_FILE = Path("data/unspecialty/transform-errors.jsonl")
-type Json = dict[str, object]
 
 
 @dataclass
@@ -21,68 +22,95 @@ class TransformResult:
     total: int = 0
     excluded: int = 0
     transformed: int = 0
-    failures: list[Json] = field(default_factory=list)
+    failures: list[NormalizationFailure] = field(default_factory=list)
     replaced: bool = False
 
-    def record_exclusion(self, path: str, index: int, reason: str) -> None:
-        self.excluded += 1
-        logger.debug(
-            "product_excluded",
-            extra={
-                "run_id": self.run_id,
-                "context": {
-                    "snapshot_id": self.snapshot_id,
-                    "path": path,
-                    "index": index,
-                    "reason": reason,
-                },
+
+def write_errors(result: TransformResult, path: Path = ERROR_FILE) -> Path:
+    """Persist structured failures as JSONL for developers and AI-agent diagnosis."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        json.dumps(
+            {
+                "run_id": result.run_id,
+                "snapshot_id": result.snapshot_id,
+                **asdict(failure),
             },
+            ensure_ascii=False,
+            default=str,
         )
+        for failure in result.failures
+    ]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def _item_failure(
+    path: str, index: int, item: dict[str, object], stage: str, error: Exception
+) -> NormalizationFailure:
+    pno = item.get("productNo")
+    code = item.get("code")
+    title = item.get("title")
+    name = (
+        title.strip() if isinstance(title, str) and title.strip() else item.get("name")
+    )
+    if isinstance(error, ProductError):
+        return NormalizationFailure(
+            stage=stage,
+            kind="data",
+            reason=error.reason,
+            path=path,
+            index=index,
+            product_no=pno if type(pno) is int else None,
+            code=code if isinstance(code, str) else None,
+            name=name if isinstance(name, str) else None,
+            field=error.field,
+            value=error.value,
+            component_index=error.component_index,
+        )
+    return NormalizationFailure(
+        stage=stage,
+        kind="internal",
+        reason=type(error).__name__,
+        path=path,
+        index=index,
+        product_no=pno if type(pno) is int else None,
+        code=code if isinstance(code, str) else None,
+        name=name if isinstance(name, str) else None,
+    )
 
 
 def _transform_all(
     directory: Path, inspected: snapshots.Inspection, result: TransformResult
 ) -> list[CoffeeProduct]:
     catalog = snapshots.read_catalog(directory, inspected)
-    links = linking.index_catalog(catalog, result.failures)
+    links = normalize.index_catalog(catalog, result.failures)
     products: list[CoffeeProduct] = []
     roasteries: dict[str, str] = {}
     for outcome, resource, page in snapshots.read_categories(directory, inspected):
-        for index, item in enumerate(linking.detail_products(page)):
+        source_indices = {ref.source_index for ref in outcome.references}
+        for index, item in enumerate(normalize.detail_products(page)):
             result.total += 1
             stage = "link"
-            entry: linking.CatalogEntry | None = None
             try:
-                entry = links.match(item, outcome)
+                entry = links.match(item, outcome.slug, source_indices)
                 if entry is None:
                     continue
-                source = entry.source
                 stage = "select"
-                roastery = normalization.select_roastery(source)
-                if roastery is None or not normalization.is_bean(entry.category):
-                    result.record_exclusion(
-                        resource.path,
-                        index,
-                        "non_coffee_event" if roastery is None else "non_bean_category",
-                    )
+                roastery = normalize.select_roastery(entry.source)
+                if roastery is None or not normalize.is_bean(entry.category):
+                    result.excluded += 1
                     continue
                 stage = "normalize"
-                normalization.check_roastery(roastery, roasteries, source)
-                origin = entry.origin(
+                normalize.check_roastery(roastery, roasteries, entry.source)
+                source = entry.to_source(
                     result.snapshot_id, resource.path, index, resource.url
                 )
-                products.append(normalization.coffee_product(origin, roastery, item))
+                products.append(normalize.coffee_product(source, roastery, item))
                 roasteries[roastery.company] = roastery.name
-            except Exception as error:  # noqa: BLE001 - isolate the item and sanitize unexpected errors
-                location = (
-                    entry.field_location(error)
-                    if entry and isinstance(error, ProductError)
-                    else None
-                )
+            except Exception as error:  # noqa: BLE001 - isolate item failures
                 result.failures.append(
-                    diagnostics.item_failure(
-                        resource.path, index, item, stage, error, location
-                    )
+                    _item_failure(resource.path, index, item, stage, error)
                 )
     result.failures.extend(links.missing_details())
     result.transformed = len(products)
@@ -96,16 +124,17 @@ def run(
     inspected = snapshots.inspect(snapshot_root, snapshot_id)
     if inspected.status != "complete":
         result.failures.append(
-            {
-                "stage": "inspect",
-                "kind": "input",
-                "reason": inspected.problem or inspected.status,
-            }
+            NormalizationFailure(
+                stage="inspect",
+                kind="input",
+                reason=inspected.problem or inspected.status,
+            )
         )
         return result
-    context = {"snapshot_id": snapshot_id}
+
     logger.info(
-        "transform_started", extra={"run_id": result.run_id, "context": context}
+        "transform_started",
+        extra={"run_id": result.run_id, "context": {"snapshot_id": snapshot_id}},
     )
     try:
         products = _transform_all(snapshot_root / snapshot_id, inspected, result)
@@ -113,32 +142,46 @@ def run(
             return result
         if not products:
             result.failures.append(
-                {"stage": "select", "kind": "data", "reason": "no_coffee_products"}
+                NormalizationFailure(
+                    stage="select", kind="data", reason="no_coffee_products"
+                )
             )
             return result
-        logger.info(
-            "products_ready",
-            extra={
-                "run_id": result.run_id,
-                "context": {**context, "products": len(products)},
-            },
-        )
         postgres.replace(products)
         result.replaced = True
-    except (ProductError, snapshots.ReadError) as error:
-        result.failures.append(diagnostics.read_failure(error))
-    except postgres.StorageError as error:
-        result.failures.append(diagnostics.storage_failure(error))
-    except OSError as error:
+    except snapshots.ReadError as error:
         result.failures.append(
-            {
-                "stage": "read",
-                "kind": "external_dependency",
-                "reason": type(error).__name__,
-            }
+            NormalizationFailure(
+                stage="read", kind="data", reason=error.reason, path=error.path
+            )
         )
-    except Exception as error:  # noqa: BLE001 - sanitize unexpected errors at the stage boundary
+    except ProductError as error:
         result.failures.append(
-            {"stage": "transform", "kind": "internal", "reason": type(error).__name__}
+            NormalizationFailure(
+                stage="read",
+                kind="data",
+                reason=error.reason,
+                path="catalog.json" if error.field.startswith("sources") else None,
+                field=error.field,
+            )
+        )
+    except postgres.StorageError as error:
+        source = error.source
+        result.failures.append(
+            NormalizationFailure(
+                stage=error.stage,
+                kind="external_dependency",
+                reason=error.code,
+                path=source.path if source else None,
+                index=source.index if source else None,
+                product_no=source.product_no if source else None,
+                code=source.code if source else None,
+            )
+        )
+    except Exception as error:  # noqa: BLE001
+        result.failures.append(
+            NormalizationFailure(
+                stage="transform", kind="internal", reason=type(error).__name__
+            )
         )
     return result

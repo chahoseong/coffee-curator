@@ -12,9 +12,10 @@ from threading import Thread
 import pytest
 from weaviate import WeaviateClient
 
-from coffee_curator.ingestion import postgres, transform
+from coffee_curator.ingestion import transform
+from coffee_curator.ingestion.adapters import postgres
+from coffee_curator.ingestion.adapters.weaviate import ALIAS
 from coffee_curator.ingestion.documents import build
-from coffee_curator.ingestion.weaviate import ALIAS
 from tests.fixtures.postgres import Database, stored_rows
 from tests.fixtures.snapshots import SnapshotFactory
 
@@ -63,8 +64,7 @@ def test_index_cli_rebuilds_from_postgres_alone_including_sparse_products(
     result = transform.run(snapshot, tmp_path)
     assert result.replaced, result.failures
     before = stored_rows(database)
-    with postgres.index_input() as products:
-        docs = [build(p) for p in products]
+    docs = [build(p) for p in postgres.read_products()]
     assert len(docs) == 2
     assert "First\nSecond" in docs[0].text
     executable = Path(sys.executable).with_name(
@@ -76,7 +76,7 @@ def test_index_cli_rebuilds_from_postgres_alone_including_sparse_products(
             cwd=tmp_path,
             capture_output=True,
             text=True,
-            encoding="utf8",
+            encoding="utf-8",
             timeout=40,
             check=False,
         )

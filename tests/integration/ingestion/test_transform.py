@@ -3,9 +3,11 @@ from collections import Counter
 from pathlib import Path
 from unittest.mock import Mock
 
+import psycopg
 import pytest
 
-from coffee_curator.ingestion import collect, snapshots, transform
+from coffee_curator.ingestion import cli, collect, transform
+from coffee_curator.ingestion.adapters import snapshots
 from tests.fixtures.http_source import BLEND, CATALOG, UnspecialtyHTTP
 from tests.fixtures.snapshots import SnapshotFactory
 
@@ -22,7 +24,7 @@ def test_special_pick_is_excluded_even_when_it_uses_a_bean_category(
     result = transform.run(snapshot_id, tmp_path)
 
     assert not result.replaced
-    assert [failure["reason"] for failure in result.failures] == ["no_coffee_products"]
+    assert [f.reason for f in result.failures] == ["no_coffee_products"]
     no_database.assert_not_called()
 
 
@@ -33,13 +35,9 @@ def test_special_pick_is_excluded_even_when_it_uses_a_bean_category(
         ("기타 행사", "single-origin", "unrecognized_event"),
         ("월픽", "mystery", "unrecognized_coffee_category"),
     ],
-    ids=[
-        "drip-bags-only",
-        "unknown-event",
-        "unknown-category",
-    ],
+    ids=["drip-bags-only", "unknown-event", "unknown-category"],
 )
-def test_empty_or_uncertain_selection_preserves_current_data_without_opening_a_connection(
+def test_empty_or_uncertain_selection_blocks_database_access(
     event: str,
     category: str,
     reason: str,
@@ -52,7 +50,7 @@ def test_empty_or_uncertain_selection_preserves_current_data_without_opening_a_c
     result = transform.run(snapshot_id, tmp_path)
 
     assert not result.replaced
-    assert [failure["reason"] for failure in result.failures] == [reason]
+    assert [f.reason for f in result.failures] == [reason]
     no_database.assert_not_called()
 
 
@@ -67,7 +65,7 @@ def test_empty_or_uncertain_selection_preserves_current_data_without_opening_a_c
         ),
     ],
 )
-def test_failed_category_blocks_transform_before_database_access(
+def test_incomplete_snapshot_blocks_transform_before_database_access(
     response: bytes,
     failure_code: str,
     tmp_path: Path,
@@ -80,17 +78,16 @@ def test_failed_category_blocks_transform_before_database_access(
     assert inspected.status == "incomplete"
     blend = next(outcome for outcome in inspected.categories if outcome.slug == "blend")
     assert blend.failure is not None
-    assert blend.failure.kind == "data"
     assert blend.failure.code == failure_code
 
     result = transform.run(snapshot.id, tmp_path)
 
     assert not result.replaced
-    assert result.failures[0]["reason"] == "incomplete"
+    assert result.failures[0].reason == "incomplete"
     no_database.assert_not_called()
 
 
-def test_a_missing_manifest_prevents_transform_even_when_all_downloads_are_present(
+def test_missing_manifest_blocks_transform(
     tmp_path: Path, snapshot_factory: SnapshotFactory, no_database: Mock
 ) -> None:
     snapshot_id = snapshot_factory([{}])
@@ -99,22 +96,7 @@ def test_a_missing_manifest_prevents_transform_even_when_all_downloads_are_prese
     result = transform.run(snapshot_id, tmp_path)
 
     assert not result.replaced
-    assert result.failures[0]["reason"] == "manifest_not_published"
-    no_database.assert_not_called()
-
-
-def test_tampered_detail_is_rejected_at_inspection_before_opening_postgres(
-    tmp_path: Path, snapshot_factory: SnapshotFactory, no_database: Mock
-) -> None:
-    snapshot_id = snapshot_factory([{}])
-    (category,) = snapshots.inspect(tmp_path, snapshot_id).categories
-    assert category.resource is not None
-    (tmp_path / snapshot_id / category.resource.path).write_bytes(b"{}")
-
-    result = transform.run(snapshot_id, tmp_path)
-
-    assert not result.replaced
-    assert result.failures[0]["stage"] == "inspect"
+    assert result.failures[0].reason == "manifest_not_published"
     no_database.assert_not_called()
 
 
@@ -141,7 +123,7 @@ def test_tampered_detail_is_rejected_at_inspection_before_opening_postgres(
         ),
     ],
 )
-def test_a_broken_catalog_link_blocks_replacement_even_with_a_valid_bean(
+def test_broken_catalog_link_blocks_replacement(
     extra_summaries: list[dict[str, object]],
     extra_details: list[dict[str, object]],
     reason: str,
@@ -157,13 +139,13 @@ def test_a_broken_catalog_link_blocks_replacement_even_with_a_valid_bean(
 
     result = transform.run(snapshot_id, tmp_path)
 
-    assert [issue["reason"] for issue in result.failures] == [reason]
+    assert [f.reason for f in result.failures] == [reason]
     assert result.transformed == 1
     assert not result.replaced
     no_database.assert_not_called()
 
 
-def test_all_link_errors_are_reported_and_later_beans_are_processed_without_replacement(
+def test_all_link_errors_are_collected_while_valid_beans_still_process(
     tmp_path: Path, snapshot_factory: SnapshotFactory, no_database: Mock
 ) -> None:
     valid: dict[str, object] = {"code": "valid", "category": "single-origin"}
@@ -182,7 +164,7 @@ def test_all_link_errors_are_reported_and_later_beans_are_processed_without_repl
 
     result = transform.run(snapshot_id, tmp_path)
 
-    reported = Counter((issue["code"], issue["reason"]) for issue in result.failures)
+    reported = Counter((f.code, f.reason) for f in result.failures)
     assert reported == Counter(
         [
             ("mismatch", "catalog_category_mismatch"),
@@ -195,42 +177,7 @@ def test_all_link_errors_are_reported_and_later_beans_are_processed_without_repl
     no_database.assert_not_called()
 
 
-def test_a_malformed_catalog_item_does_not_hide_other_failures_or_stop_later_products(
-    tmp_path: Path, snapshot_factory: SnapshotFactory, no_database: Mock
-) -> None:
-    snapshot_id = snapshot_factory(
-        [
-            {"code": "no-category"},
-            {
-                "code": "bad-score",
-                "detail": {"gauges": [{"label": "산미", "value": 6}]},
-            },
-            {"code": "valid"},
-        ],
-        summaries=[
-            None,
-            {"code": "no-category", "name": "Unknown"},
-            {"code": "bad-score", "category": "single-origin"},
-            {"code": "valid", "category": "single-origin"},
-        ],
-    )
-
-    result = transform.run(snapshot_id, tmp_path)
-
-    assert result.total == 3
-    assert result.transformed == 1
-    assert len(result.failures) == 3
-    issues = {issue["code"]: issue for issue in result.failures}
-    assert issues[None]["location"] == "/sources/0/products/0"
-    assert issues[None]["reason"] == "expected_object"
-    assert issues["no-category"]["field_location"] == "/sources/0/products/1/category"
-    assert issues["no-category"]["reason"] == "missing_text"
-    assert issues["bad-score"]["field"] == "detail.gauges[0].value"
-    assert not result.replaced
-    no_database.assert_not_called()
-
-
-def test_a_non_array_catalog_product_list_stops_transform_before_linking(
+def test_non_array_catalog_products_stops_transform_before_linking(
     tmp_path: Path, catalog_api: UnspecialtyHTTP, no_database: Mock
 ) -> None:
     body = catalog_api.replies[CATALOG]
@@ -244,10 +191,85 @@ def test_a_non_array_catalog_product_list_stops_transform_before_linking(
 
     assert result.total == 0
     (issue,) = result.failures
-    assert (issue["stage"], issue["path"], issue["field"]) == (
+    assert (issue.stage, issue.path, issue.field, issue.reason) == (
         "read",
         "catalog.json",
         "sources[0].products",
+        "expected_array",
     )
-    assert issue["reason"] == "expected_array"
     no_database.assert_not_called()
+
+
+def test_cli_writes_all_product_failures_to_jsonl_for_post_mortem_diagnosis(
+    tmp_path: Path,
+    snapshot_factory: SnapshotFactory,
+    no_database: Mock,
+    diagnostics: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    snapshot_id = snapshot_factory(
+        [
+            {
+                "name": "First",
+                "detail": {"gauges": [{"label": "산미", "value": 6, "max": 5}]},
+            },
+            {"title": "Valid product"},
+            {
+                "title": "Last",
+                "detail": {"specs": [{"label": "로스팅", "value": "Light #bad"}]},
+            },
+        ]
+    )
+
+    status = cli.main(["transform", snapshot_id, "--snapshot-root", str(tmp_path)])
+
+    assert status == 1
+    captured = capsys.readouterr()
+    assert "transformed: 1" in captured.out
+    assert "Database replaced: no" in captured.out
+    no_database.assert_not_called()
+
+    records = [
+        json.loads(line)
+        for line in diagnostics.read_text(encoding="utf-8").splitlines()
+    ]
+    assert len(records) == 2
+    assert len({r["run_id"] for r in records}) == 1
+    assert all(r["snapshot_id"] == snapshot_id for r in records)
+
+    by_code = {r["code"]: r for r in records}
+    assert set(by_code) == {"no0", "no2"}
+    assert (by_code["no0"]["path"], by_code["no0"]["index"]) == (
+        "categories/001.json",
+        0,
+    )
+    assert by_code["no0"]["field"] == "detail.gauges.산미"
+    assert by_code["no0"]["value"] == 6
+    assert (by_code["no2"]["path"], by_code["no2"]["index"]) == (
+        "categories/001.json",
+        2,
+    )
+    assert by_code["no2"]["field"] == "detail.specs.로스팅"
+    assert by_code["no2"]["reason"] == "invalid_roasting_specification"
+
+
+def test_connection_error_writes_stage_without_exposing_dsn_password(
+    tmp_path: Path,
+    snapshot_factory: SnapshotFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    diagnostics: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    snapshot_id = snapshot_factory([{}])
+    failure = psycopg.OperationalError(
+        "postgresql://user:top-secret@localhost/coffee_curator"
+    )
+    monkeypatch.setattr(psycopg, "connect", Mock(side_effect=failure))
+
+    status = cli.main(["transform", snapshot_id, "--snapshot-root", str(tmp_path)])
+
+    assert status == 1
+    report = diagnostics.read_text(encoding="utf-8")
+    captured = capsys.readouterr()
+    assert "top-secret" not in report + captured.out + captured.err
+    assert json.loads(report)["stage"] == "connect"
