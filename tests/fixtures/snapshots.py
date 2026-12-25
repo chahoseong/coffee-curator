@@ -30,6 +30,7 @@ class SnapshotFactory:
         event: str = "월픽",
         summaries: Sequence[Product | None] | None = None,
         page_url: str | None = None,
+        company: str = "TEST",
     ) -> str:
         title = listing_title("Test Roaster", event=event)
         records = [
@@ -58,7 +59,7 @@ class SnapshotFactory:
         source = {
             "title": title,
             "productNo": 41,
-            "company": "TEST",
+            "company": company,
             "categories": categories,
             "pageUrl": page_url
             if page_url is not None

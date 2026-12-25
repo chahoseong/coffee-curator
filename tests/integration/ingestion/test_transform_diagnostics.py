@@ -82,7 +82,10 @@ def test_all_product_failures_can_be_diagnosed_after_cli_exit_and_correct_items_
 
 
 def test_a_failed_blend_identifies_the_original_spec_and_empty_component(
-    tmp_path: Path, snapshot_factory: SnapshotFactory, diagnostics: Path
+    tmp_path: Path,
+    snapshot_factory: SnapshotFactory,
+    diagnostics: Path,
+    no_database: Mock,
 ) -> None:
     snapshot_id = snapshot_factory(
         [
@@ -103,6 +106,7 @@ def test_a_failed_blend_identifies_the_original_spec_and_empty_component(
     status = cli.main(["transform", snapshot_id, "--snapshot-root", str(tmp_path)])
 
     assert status == 1
+    no_database.assert_not_called()
     issue = json.loads(diagnostics.read_text(encoding="utf-8"))["context"]
     assert issue["name"] == "House Blend"
     assert issue["reason"] == "empty_component"
@@ -116,6 +120,7 @@ def test_invalid_sales_page_points_to_catalog_and_detail_without_exposing_creden
     tmp_path: Path,
     snapshot_factory: SnapshotFactory,
     diagnostics: Path,
+    no_database: Mock,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     snapshot_id = snapshot_factory(
@@ -126,6 +131,7 @@ def test_invalid_sales_page_points_to_catalog_and_detail_without_exposing_creden
     status = cli.main(["transform", snapshot_id, "--snapshot-root", str(tmp_path)])
 
     assert status == 1
+    no_database.assert_not_called()
     captured = capsys.readouterr()
     log = diagnostics.read_text(encoding="utf-8")
     issue = json.loads(log)["context"]
@@ -136,4 +142,61 @@ def test_invalid_sales_page_points_to_catalog_and_detail_without_exposing_creden
         "/sources/0/pageUrl",
     )
     assert issue["reason"] == "invalid_product_page"
+    catalog = json.loads((tmp_path / snapshot_id / issue["field_path"]).read_bytes())
+    assert "private" in catalog["sources"][0]["pageUrl"]
     assert "private" not in captured.out + captured.err + log
+
+
+def test_unknown_category_points_to_the_catalog_product_even_when_detail_order_differs(
+    tmp_path: Path,
+    snapshot_factory: SnapshotFactory,
+    diagnostics: Path,
+    no_database: Mock,
+) -> None:
+    snapshot_id = snapshot_factory(
+        [
+            {"code": "first"},
+            {"code": "second"},
+            {"code": "unknown", "category": "mystery"},
+        ]
+    )
+
+    status = cli.main(["transform", snapshot_id, "--snapshot-root", str(tmp_path)])
+
+    no_database.assert_not_called()
+    assert status == 1
+    issue = json.loads(diagnostics.read_text(encoding="utf-8"))["context"]
+    assert issue["reason"] == "unrecognized_coffee_category"
+    assert issue["location"] == "/products/0"
+    assert issue["field_path"] == "catalog.json"
+    assert issue["field_location"] == "/sources/0/products/2/category"
+    catalog = json.loads((tmp_path / snapshot_id / issue["field_path"]).read_bytes())
+    summary = catalog["sources"][0]["products"][2]
+    assert summary["code"] == issue["code"] == "unknown"
+    assert summary["category"] == issue["value"] == "mystery"
+
+
+@pytest.mark.parametrize(
+    ("event", "company", "field"),
+    [("기타 행사", "TEST", "title"), ("월픽", "  ", "company")],
+)
+def test_event_errors_point_to_the_sales_listing(
+    event: str,
+    company: str,
+    field: str,
+    tmp_path: Path,
+    snapshot_factory: SnapshotFactory,
+    diagnostics: Path,
+    no_database: Mock,
+) -> None:
+    snapshot_id = snapshot_factory([{}], event=event, company=company)
+
+    status = cli.main(["transform", snapshot_id, "--snapshot-root", str(tmp_path)])
+
+    no_database.assert_not_called()
+    assert status == 1
+    issue = json.loads(diagnostics.read_text(encoding="utf-8"))["context"]
+    assert issue["field_path"] == "catalog.json"
+    assert issue["field_location"] == f"/sources/0/{field}"
+    catalog = json.loads((tmp_path / snapshot_id / issue["field_path"]).read_bytes())
+    assert catalog["sources"][0][field] == issue["value"]

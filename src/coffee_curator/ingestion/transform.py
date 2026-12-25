@@ -143,7 +143,15 @@ def _field_context(
 ) -> Json:
     field_name = error.field
     context: Json = {"value": _safe(error.value)}
-    if entry and (stage == "select" or field_name in {"company", "pageUrl"}):
+    if entry and stage == "select" and field_name == "category":
+        context["field_path"] = "catalog.json"
+        context["field_location"] = (
+            f"/sources/{entry.source_index}/products/{entry.item_index}/category"
+        )
+    elif entry and (
+        field_name in {"company", "pageUrl"}
+        or (stage == "select" and field_name == "title")
+    ):
         context["field_path"] = "catalog.json"
         context["field_location"] = f"/sources/{entry.source_index}/{field_name}"
         if field_name == "pageUrl" and isinstance(error.value, str) and error.value:
