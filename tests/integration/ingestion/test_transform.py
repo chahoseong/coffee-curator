@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -156,6 +157,38 @@ def test_a_broken_catalog_link_blocks_replacement_even_with_a_valid_bean(
     result = transform.run(snapshot_id, tmp_path)
 
     assert [issue["reason"] for issue in result.failures] == [reason]
+    assert result.transformed == 1
+    assert not result.replaced
+    no_database.assert_not_called()
+
+
+def test_all_link_errors_are_reported_and_later_beans_are_processed_without_replacement(
+    tmp_path: Path, snapshot_factory: SnapshotFactory, no_database: Mock
+) -> None:
+    valid: dict[str, object] = {"code": "valid", "category": "single-origin"}
+    snapshot_id = snapshot_factory(
+        [
+            {"code": "mismatch", "category": "single-origin"},
+            {"code": "detail-only", "category": "single-origin"},
+            valid,
+        ],
+        summaries=[
+            {"code": "mismatch", "category": "special-single"},
+            valid,
+            {"code": "catalog-only", "category": "single-origin"},
+        ],
+    )
+
+    result = transform.run(snapshot_id, tmp_path)
+
+    reported = Counter((issue["code"], issue["reason"]) for issue in result.failures)
+    assert reported == Counter(
+        [
+            ("mismatch", "catalog_category_mismatch"),
+            ("detail-only", "missing_catalog_product"),
+            ("catalog-only", "missing_detail_product"),
+        ]
+    )
     assert result.transformed == 1
     assert not result.replaced
     no_database.assert_not_called()
