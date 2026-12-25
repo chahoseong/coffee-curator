@@ -187,6 +187,8 @@ sequenceDiagram
 
 ### 8.1 Domain Model
 
+Coffee Curator는 로스터리가 생산한 개별 원두 상품을 추천하고 비교한다. 산지, 품종, 가공 방식은 구성 원료별로 구분하고, 관능 특성, 로스팅 정보, 큐레이션 정보는 완성된 상품을 기준으로 기록한다. 상품 자료에서 확인할 수 없는 정보는 추정하지 않는다.
+
 ```mermaid
 classDiagram
     direction TB
@@ -198,13 +200,22 @@ classDiagram
     class CoffeeProduct {
         <<Entity>>
         name
+        category
     }
     class CoffeeComponent {
         <<Value Object>>
-        origin
+        compositionText
         varieties
         processingMethod
         ratio
+    }
+    class Origin {
+        <<Value Object>>
+        country
+        region
+        farm
+        processingStation
+        altitude
     }
     class SensoryProfile {
         <<Value Object>>
@@ -227,30 +238,51 @@ classDiagram
 
     Roastery "1" --> "0..*" CoffeeProduct : 생산
     CoffeeProduct "1" *-- "0..*" CoffeeComponent
+    CoffeeComponent "1" *-- "0..1" Origin
     CoffeeProduct "1" *-- "0..1" SensoryProfile
     CoffeeProduct "1" *-- "0..1" RoastingProfile
     CoffeeProduct "1" *-- "0..1" Curation
 ```
 
+#### 로스터리(Roastery)와 원두 상품(CoffeeProduct)
+
+로스터리명에서는 판매 행사명과 기간을 제외한다. 상품명은 언스페셜티의 상품별 상세 자료에 있는 `title`을 사용하고, 값이 없거나 비어 있으면 `name`을 사용한다.
+
+상품의 `category`에는 언스페셜티의 분류를 그대로 보존한다. 원두 유형은 카테고리에서 판단하므로 별도 속성으로 두지 않는다.
+
+| 원두 유형 | 언스페셜티 카테고리 |
+| --- | --- |
+| 싱글 오리진 | `single-origin`, `special-single` |
+| 블렌드 | `blend`, `unspecialty-blend` |
+
+상품 데이터 버전 내에서 언스페셜티의 판매 페이지 번호(`productNo`)와 상품 코드(`code`)의 조합으로 상품을 식별한다. 버전이 다르면 두 값이 같아도 상품을 병합하지 않는다.
+
 #### 구성 원료(CoffeeComponent)
 
-싱글 오리진과 블렌드 모두 구성 원료별로 산지, 품종, 가공 방식을 묶어 기록한다. 배합 비율이 공개된 경우에는 해당 원료에 함께 기록한다. 이렇게 하면 블렌드에서 한 원료의 가공 방식을 다른 원료의 산지와 잘못 연결하는 일을 피할 수 있다.
+같은 국가에서 생산한 원료도 블렌드 구성에 따로 표기되어 있으면 각각 구분한다. 배합 비율(`ratio`)은 상품 자료에 명시된 경우에만 해당 원료에 기록한다.
+
+- **싱글 오리진**은 상세 사양에 명시된 산지, 품종, 가공 방식을 기록한다.
+- **블렌드**는 각 원료의 설명 원문(`compositionText`)을 보존하고 국가와 배합 비율만 별도로 기록한다. 원문에서 지역, 농장, 품종, 가공 방식을 일관되게 구분하기 어렵기 때문이다.
+
+#### 산지(Origin)
+
+산지는 구성 원료의 생산 국가, 지역, 농장, 가공소, 재배 고도를 담는다. 지역은 지명의 표기와 나열 순서를, 고도는 원문의 단위와 범위를 보존한다. 농장과 가공소는 별개이므로 가공소만 알려진 경우 농장은 비워 둔다.
 
 #### 관능 특성(SensoryProfile)
 
-관능 특성은 완성된 원두 상품을 기준으로 기록한다. 컵노트는 상품 자료의 표현을 그대로 유지한 텍스트 목록으로, 산미와 바디감, 발효도는 수치로 기록한다.
+컵노트는 원문의 표현과 순서를 유지한 텍스트 목록으로 기록한다. 산미, 바디감, 발효도는 언스페셜티가 제공하는 5점 척도의 수치를 그대로 사용한다.
 
 #### 로스팅 정보(RoastingProfile)
 
-로스팅 단계는 로스터리가 상품에 표기한 값을 사용한다. 원두의 색도를 나타내는 아그트론 넘버는 상품 자료에 명시된 경우에만 별도로 기록한다.
+로스팅 단계는 로스터리가 표기한 값을 사용한다. 원두의 색도를 나타내는 아그트론 넘버는 로스팅 상세 사양에 명시된 경우에만 소수점까지 보존한다. 두 값은 서로 독립적으로 기록한다.
 
 #### 큐레이션 정보(Curation)
 
-언스페셜티가 제공하는 상품별 설명과 선정 배경을 Coffee Curator의 추천 판단과 구분한다. 각 항목은 원문의 표현과 문단 순서를 유지하고, 상품 자료에 없는 항목은 생략한다.
+언스페셜티가 제공하는 상품별 설명과 선정 배경을 Coffee Curator의 추천 판단과 구분한다. 각 항목은 원문의 표현과 소제목, 문단 순서를 유지한 텍스트 목록으로 기록한다. 상품 자료에 없는 항목은 생략한다.
 
 - `headline` — 원두 상품의 핵심 특징을 요약한 소개 문구
 - `description` — 원두 상품의 특징과 향미에 대한 설명
-- `story` — 원두의 선정 이유, 생산 배경 및 생산자에 관한 이야기
+- `story` — 원두의 선정 이유, 생산 배경, 생산자 이야기 또는 블렌드 기획 의도
 
 ### 8.2 Error Handling
 
