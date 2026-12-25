@@ -1,4 +1,4 @@
-"""Build sanitized Transform diagnostics from the recorded source coordinates."""
+"""Build sanitized ingestion diagnostics from the recorded source coordinates."""
 
 import re
 from typing import TYPE_CHECKING
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 type Json = dict[str, object]
 
 
-def _safe(value: object) -> object:
+def safe(value: object) -> object:
     if value is None or isinstance(value, (int, bool, float)):
         return value
     if not isinstance(value, str):
@@ -31,9 +31,9 @@ def _location(path: str, index: int, item: Json) -> Json:
     return {
         "path": path,
         "location": f"/products/{index}",
-        "product_no": _safe(item.get("productNo")),
-        "code": _safe(item.get("code")),
-        "name": _safe(name or item.get("name")),
+        "product_no": safe(item.get("productNo")),
+        "code": safe(item.get("code")),
+        "name": safe(name or item.get("name")),
     }
 
 
@@ -53,12 +53,12 @@ def catalog_failure(
         "path": "catalog.json",
         "location": location,
         "field_location": field_location,
-        "product_no": _safe(source.get("productNo")),
-        "code": _safe(summary.get("code")),
-        "name": _safe(summary.get("name")),
+        "product_no": safe(source.get("productNo")),
+        "code": safe(summary.get("code")),
+        "name": safe(summary.get("name")),
         "field": error.field,
         "reason": error.reason,
-        "value": _safe(error.value),
+        "value": safe(error.value),
     }
 
 
@@ -69,9 +69,9 @@ def missing_detail(location: str, name: object, key: tuple[int, str]) -> Json:
         "reason": "missing_detail_product",
         "path": "catalog.json",
         "location": location,
-        "name": _safe(name),
+        "name": safe(name),
         "product_no": key[0],
-        "code": _safe(key[1]),
+        "code": safe(key[1]),
     }
 
 
@@ -87,7 +87,7 @@ def item_failure(
     if not isinstance(error, ProductError):
         problem.update(stage=stage, kind="internal", reason=type(error).__name__)
         return problem
-    problem["value"] = _safe(error.value)
+    problem["value"] = safe(error.value)
     if catalog_location:
         problem.update(field_path="catalog.json", field_location=catalog_location)
         if error.field == "pageUrl" and isinstance(error.value, str) and error.value:
@@ -116,7 +116,7 @@ def read_failure(error: ProductError | ReadError) -> Json:
         "path": "catalog.json" if error.field.startswith("sources") else error.field,
         "field": error.field,
         "reason": error.reason,
-        "value": _safe(error.value),
+        "value": safe(error.value),
     }
 
 
@@ -125,9 +125,9 @@ def storage_failure(error: StorageError) -> Json:
         "stage": error.stage,
         "kind": "external_dependency",
         "reason": error.code,
-        "constraint": _safe(error.constraint),
-        "table": _safe(error.table),
-        "column": _safe(error.column),
+        "constraint": safe(error.constraint),
+        "table": safe(error.table),
+        "column": safe(error.column),
     }
     if error.source:
         s = error.source
@@ -135,6 +135,6 @@ def storage_failure(error: StorageError) -> Json:
             path=s.path,
             location=f"/products/{s.index}",
             product_no=s.product_no,
-            code=_safe(s.code),
+            code=safe(s.code),
         )
     return problem

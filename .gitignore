@@ -78,6 +78,7 @@ docs/diagrams/**/.structurizr/
 # Local Unspecialty source snapshots
 /data/unspecialty/snapshots/
 /data/unspecialty/transform-errors.jsonl
+/data/unspecialty/index-errors.jsonl
 
 # PyBuilder
 .pybuilder/

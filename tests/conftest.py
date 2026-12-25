@@ -8,6 +8,7 @@ pytest_plugins = (
     "tests.fixtures.http_source",
     "tests.fixtures.snapshots",
     "tests.fixtures.postgres",
+    "tests.fixtures.weaviate",
 )
 
 

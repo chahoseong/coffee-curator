@@ -91,6 +91,9 @@ def database(
     for key in tuple(os.environ):
         if key.startswith("PG"):
             monkeypatch.delenv(key)
+    monkeypatch.setenv("PGHOST", "127.0.0.1")
+    monkeypatch.setenv("PGUSER", "coffee_curator")
+    monkeypatch.setenv("PGDATABASE", "coffee_curator")
     monkeypatch.setenv("PGPORT", port)
     monkeypatch.setenv("PGPASSWORD", password)
     with psycopg.connect(

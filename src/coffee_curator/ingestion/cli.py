@@ -28,7 +28,8 @@ class _JsonFormatter(logging.Formatter):
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="coffee-curator", description="Collect and transform Unspecialty data."
+        prog="coffee-curator",
+        description="Collect, transform and index Unspecialty data.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     collect_parser = commands.add_parser(
@@ -52,8 +53,7 @@ def _parser() -> argparse.ArgumentParser:
         help="Replace the current PostgreSQL products from a complete local snapshot.",
         description="Replace current products only after all selected beans have been normalized.",
         epilog=(
-            "Connect to local PostgreSQL as coffee_curator using PGPASSWORD and "
-            "PGPORT (default 5432). On failure, check stderr or "
+            "Configure PGHOST, PGPORT, PGUSER, PGDATABASE and PGPASSWORD (see .env.example). On failure check stderr or "
             f"{transform.ERROR_FILE.as_posix()} for the latest failed run."
         ),
     )
@@ -61,6 +61,12 @@ def _parser() -> argparse.ArgumentParser:
     transform_parser.add_argument(
         "--log-level", choices=("INFO", "DEBUG"), default="INFO"
     )
+    index_parser = commands.add_parser(
+        "index",
+        help="Rebuild the complete Weaviate index from PostgreSQL.",
+        epilog="Use uv run --env-file .env coffee-curator index. See .env.example for the PostgreSQL, Hub and Weaviate settings. Each run embeds all products.",
+    )
+    index_parser.add_argument("--log-level", choices=("INFO", "DEBUG"), default="INFO")
     for command in (collect_parser, inspect_parser, transform_parser):
         command.add_argument(
             "--snapshot-root",
@@ -170,9 +176,81 @@ def _transform(root: Path, snapshot_id: str) -> int:
     return 2 if result.failures[0]["kind"] == "input" else 1
 
 
+def _index() -> int:
+    from . import index
+    from .diagnostics import safe
+    from .ports import IndexFailure
+    from .service_hub import Hub
+
+    try:
+        with Hub.from_environment() as model:
+            from .weaviate import WeaviateIndex
+
+            result = index.run(model, WeaviateIndex.from_environment())
+    except IndexFailure as error:
+        result = index.IndexResult(failure=error)
+
+    print(f"Run ID: {result.run_id}")
+    print(
+        f"Products: {result.total}, documents: {result.prepared}, embeddings: {result.embedded}"
+    )
+    print(f"Index: {result.replacement}")
+    if result.warning:
+        result.event("index_cleanup_warning", logging.WARNING, reason=result.warning)
+        print(f"Warning: {result.warning}", file=sys.stderr)
+    failure = result.failure
+    if failure is None:
+        result.event("index_finished")
+        return 0
+
+    context = result.context()
+    context.update(
+        stage=failure.stage,
+        kind=failure.kind,
+        reason=failure.reason,
+        attempts=failure.attempts,
+        status=failure.status,
+        collection=failure.collection,
+    )
+    if failure.document:
+        doc = failure.document
+        context.update(
+            product_no=doc.product_no,
+            code=safe(doc.code),
+            snapshot_id=safe(doc.snapshot_id),
+        )
+    logger = logging.getLogger(index.__name__)
+    record = logger.makeRecord(
+        logger.name,
+        logging.ERROR,
+        __file__,
+        0,
+        "index_failed",
+        (),
+        None,
+        extra={"run_id": result.run_id, "context": context},
+    )
+    logger.handle(record)
+    print(f"Index failed at {failure.stage}: {failure.reason}", file=sys.stderr)
+    try:
+        report = index.ERROR_FILE
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(_JsonFormatter().format(record) + "\n", encoding="utf-8")
+        print(f"Diagnostics: {report}")
+    except OSError:
+        print(
+            "Cannot write diagnostics. Check the data directory permissions.",
+            file=sys.stderr,
+        )
+        return 1
+    if failure.kind == "interrupted":
+        return 130
+    return 2 if failure.kind == "input" else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    root: Path = args.snapshot_root
+    root: Path = getattr(args, "snapshot_root", snapshots.DEFAULT_ROOT)
     if args.command == "snapshot":
         snapshot_id: str = args.id
         return _show(root, snapshot_id, snapshots.inspect(root, snapshot_id))
@@ -186,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     run_logger.propagate = False
     run_logger.addHandler(handler)
     try:
+        if args.command == "index":
+            return _index()
         if args.command == "transform":
             return _transform(root, args.id)
         result = collect.run(root)
