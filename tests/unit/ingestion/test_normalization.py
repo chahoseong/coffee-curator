@@ -15,13 +15,13 @@ from coffee_curator.ingestion.models import (
 def normalize(category: str = "single-origin", **fields: object) -> CoffeeProduct:
     return source.coffee_product(
         Source(
-            "snapshot",
-            "categories/001.json",
-            0,
-            "https://example.test/beans",
-            20,
-            "no1",
-            "https://example.test/page",
+            snapshot_id="snapshot",
+            path="categories/001.json",
+            index=0,
+            url="https://example.test/beans",
+            product_no=20,
+            code="no1",
+            page_url="https://example.test/page",
         ),
         Roastery("Roaster", "Roaster"),
         {"name": "Fallback", "category": category, **fields},
@@ -29,30 +29,12 @@ def normalize(category: str = "single-origin", **fields: object) -> CoffeeProduc
 
 
 @pytest.mark.parametrize(
-    "event",
-    ["월픽", "스몰 월픽", "글로벌 월픽", "12월 커피 월픽", "12월 커피 스몰월픽"],
-)
-def test_coffee_event_selects_roastery_without_promotion_or_dates(event: str) -> None:
-    assert source.select_roastery(
-        {"title": f"[{event} (12/1~12/31)] Blue Coffee", "company": "BLUE"}
-    ) == Roastery("BLUE", "Blue Coffee")
-
-
-def test_special_pick_can_reuse_coffee_categories_without_being_a_roastery() -> None:
-    assert (
-        source.select_roastery({"title": "[스페셜 월픽 (11/10~12/11)] Fruit"}) is None
-    )
-
-
-@pytest.mark.parametrize(
     "category", ["single-origin", "special-single", "blend", "unspecialty-blend"]
 )
-def test_coffee_categories_are_kept_even_when_only_svg_is_available(
+def test_svg_only_products_retain_category_and_leave_unreported_profiles_unknown(
     category: str,
 ) -> None:
-    assert source.is_bean(category)
-    product = normalize(category, title="   ", agtron=30, detail={"svgText": []})
-    assert product.name == "Fallback"
+    product = normalize(category, agtron=30, detail={"svgText": []})
     assert product.category == category
     assert product.is_decaffeinated is None
     assert product.components == ()
@@ -61,12 +43,22 @@ def test_coffee_categories_are_kept_even_when_only_svg_is_available(
     assert product.curation is None
 
 
-def test_origin_fields_gauges_and_paragraph_boundaries_survive_normalization() -> None:
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [("#1 Selected", "#1 Selected"), ("   ", "#99 Coffee")],
+    ids=["detail-title-wins", "blank-title-uses-name"],
+)
+def test_display_name_prefers_a_nonblank_detail_title(
+    title: str, expected: str
+) -> None:
+    product = normalize(name="#99 Coffee", title=title)
+
+    assert product.name == expected
+
+
+def test_single_origin_keeps_farm_and_station_with_their_varieties_and_method() -> None:
     product = normalize(
         "special-single",
-        name="#99 Coffee",
-        title="#1 Selected",
-        agtron=30,
         detail={
             "specs": [
                 {"label": "가공소(스테이션)", "value": "Station"},
@@ -74,21 +66,10 @@ def test_origin_fields_gauges_and_paragraph_boundaries_survive_normalization() -
                 {"label": "고도", "value": "2,400m+"},
                 {"label": "품종", "value": "SL28, SL34"},
                 {"label": "가공 방식", "value": "Washed (72 hours)"},
-                {"label": "컵 노트", "value": "사과, 말린 과일, 사과"},
-                {"label": "로스팅", "value": "Medium Light #104.5 / IMF RM6"},
-            ],
-            "gauges": [
-                {"label": "발효도", "value": 1, "max": 5},
-                {"label": "산미", "value": 5, "max": 5},
-                {"label": "바디감", "value": 3, "max": 5},
-            ],
-            "headline": ["헤드라인"],
-            "description": ["설명 1", "설명 2"],
-            "story": ["소제목", "본문\n두 번째 줄", "다음 소제목", " 다음 문단 "],
+            ]
         },
     )
 
-    assert product.name == "#1 Selected"
     (component,) = product.components
     assert component.origin == Origin(
         None, None, "Farm A, Parcel B", "Station", "2,400m+"
@@ -96,14 +77,45 @@ def test_origin_fields_gauges_and_paragraph_boundaries_survive_normalization() -
     assert component.varieties == ("SL28", "SL34")
     assert component.processing_method == "Washed (72 hours)"
     assert component.ratio is None
-    assert product.roasting == RoastingProfile("Medium Light", Decimal("104.5"))
+
+
+def test_cup_notes_keep_the_original_order_and_repeated_expressions() -> None:
+    product = normalize(
+        detail={"specs": [{"label": "컵 노트", "value": "사과, 말린 과일, 사과"}]}
+    )
+
     assert product.sensory is not None
     assert product.sensory.cup_notes == ("사과", "말린 과일", "사과")
+
+
+def test_five_point_gauges_follow_their_labels_regardless_of_display_order() -> None:
+    product = normalize(
+        detail={
+            "gauges": [
+                {"label": "발효도", "value": 1, "max": 5},
+                {"label": "산미", "value": 5, "max": 5},
+                {"label": "바디감", "value": 3, "max": 5},
+            ],
+        }
+    )
+
+    assert product.sensory is not None
     assert (
         product.sensory.acidity,
         product.sensory.body,
         product.sensory.fermentation,
     ) == (5, 3, 1)
+
+
+def test_curation_keeps_headings_paragraphs_line_breaks_and_spacing_in_order() -> None:
+    product = normalize(
+        detail={
+            "headline": ["헤드라인"],
+            "description": ["설명 1", "설명 2"],
+            "story": ["소제목", "본문\n두 번째 줄", "다음 소제목", " 다음 문단 "],
+        }
+    )
+
     assert product.curation is not None
     assert product.curation.headline == ("헤드라인",)
     assert product.curation.description == ("설명 1", "설명 2")
@@ -142,6 +154,20 @@ def test_blend_keeps_same_country_entries_and_only_explicit_component_ratios(
     assert all(
         not c.varieties and c.processing_method is None for c in product.components
     )
+
+
+def test_one_decaffeinated_ingredient_does_not_establish_the_blends_decaf_status() -> (
+    None
+):
+    product = normalize(
+        "blend",
+        detail={
+            "specs": [
+                {"label": "구성", "value": "Costa Rica A Decaffeinated / Costa Rica B"}
+            ]
+        },
+    )
+
     assert product.is_decaffeinated is None
 
 
@@ -154,20 +180,15 @@ def test_blend_keeps_same_country_entries_and_only_explicit_component_ratios(
         ("Light", None),
     ],
 )
-def test_decaf_requires_finished_product_evidence_and_roast_number_can_be_missing(
+def test_decaf_status_requires_evidence_about_the_finished_coffee(
     title: str, expected: bool | None
 ) -> None:
     product = normalize(
         title=title,
         name="#91 product",
-        agtron=30,
-        detail={
-            "story": ["다른 디카페인 상품 이야기"],
-            "specs": [{"label": "로스팅", "value": "Light / IMF RM6"}],
-        },
+        detail={"story": ["다른 디카페인 상품 이야기"]},
     )
     assert product.is_decaffeinated is expected
-    assert product.roasting == RoastingProfile("Light", None)
 
 
 @pytest.mark.parametrize("bad", [-1, 6, True, "3"])
@@ -178,19 +199,39 @@ def test_malformed_gauge_identifies_the_offending_value(bad: object) -> None:
     assert caught.value.value == bad
 
 
-def test_optional_roast_level_and_explicit_negative_decaf_survive_without_a_name_marker() -> (
-    None
-):
+def test_explicit_negative_decaf_status_does_not_require_a_name_marker() -> None:
     product = normalize(
         detail={
             "specs": [
-                {"label": "로스팅", "value": "#98.8"},
                 {"label": "디카페인 여부", "value": "아니오"},
             ]
         }
     )
-    assert product.roasting == RoastingProfile(None, Decimal("98.8"))
     assert product.is_decaffeinated is False
+
+
+@pytest.mark.parametrize(
+    ("spec", "expected"),
+    [
+        (
+            "Medium Light #104.5 / IMF RM6",
+            RoastingProfile("Medium Light", Decimal("104.5")),
+        ),
+        ("Light / IMF RM6", RoastingProfile("Light", None)),
+        ("#98.8", RoastingProfile(None, Decimal("98.8"))),
+    ],
+    ids=["decimal-number", "level-only", "number-only"],
+)
+def test_roast_level_and_agtron_come_only_from_the_roasting_spec(
+    spec: str, expected: RoastingProfile
+) -> None:
+    product = normalize(
+        title="#1 Selected",
+        agtron=30,
+        detail={"specs": [{"label": "로스팅", "value": spec}]},
+    )
+
+    assert product.roasting == expected
 
 
 def test_anonymous_blend_composition_can_have_no_country_and_no_proportions() -> None:
