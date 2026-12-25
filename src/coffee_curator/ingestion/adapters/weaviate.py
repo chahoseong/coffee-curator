@@ -8,7 +8,7 @@ from weaviate import WeaviateClient, connect_to_local
 from weaviate.classes.config import Configure, DataType, Property, VectorDistances
 
 from ..documents import Document
-from ..ports import EmbeddedDocument, IndexFailure
+from ..ports import EmbeddedDocument, FailureReplacement, IndexFailure
 
 ALIAS = "CoffeeProducts"
 _PREFIX = "CoffeeCuratorBuild_"
@@ -136,8 +136,14 @@ class WeaviateIndex:
                         )
                 if isinstance(error, IndexFailure):
                     raise
+                replacement: FailureReplacement = (
+                    "unknown" if stage == "publish" else "unchanged"
+                )
                 raise IndexFailure(
-                    stage, type(error).__name__, document=current
+                    stage,
+                    type(error).__name__,
+                    documents=(current,) if current else (),
+                    replacement=replacement,
                 ) from error
 
             if previous and previous != candidate:

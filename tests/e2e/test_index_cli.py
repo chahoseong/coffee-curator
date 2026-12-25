@@ -21,8 +21,8 @@ from tests.fixtures.snapshots import SnapshotFactory
 
 
 @pytest.fixture
-def local_hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
-    requests: list[str] = []
+def local_hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[list[str]]]:
+    batches: list[list[str]] = []
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
@@ -30,13 +30,19 @@ def local_hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
             assert self.headers["Authorization"] == "Bearer test-local-key"
             request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             assert request["model"] == "bge-m3"
-            requests.append(request["input"])
+            inputs = request["input"]
+            assert isinstance(inputs, list)
+            batches.append(inputs)
             self.send_response(200)
             self.end_headers()
-            vector = [float(len(requests)), 1.0] + [0.0] * 1022
-            self.wfile.write(
-                json.dumps({"data": [{"index": 0, "embedding": vector}]}).encode()
-            )
+            data = [
+                {
+                    "index": idx,
+                    "embedding": [float(len(batches)), float(idx + 1)] + [0.0] * 1022,
+                }
+                for idx in range(len(inputs))
+            ]
+            self.wfile.write(json.dumps({"data": data}).encode())
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         monkeypatch.setenv("HUB_BASE_URL", f"http://127.0.0.1:{server.server_port}/v1")
@@ -45,7 +51,7 @@ def local_hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            yield requests
+            yield batches
         finally:
             server.shutdown()
             worker.join()
@@ -55,7 +61,7 @@ def test_index_cli_rebuilds_from_postgres_alone_including_sparse_products(
     tmp_path: Path,
     database: Database,
     vector_db: WeaviateClient,
-    local_hub: list[str],
+    local_hub: list[list[str]],
     snapshot_factory: SnapshotFactory,
 ) -> None:
     snapshot = snapshot_factory(
@@ -68,7 +74,7 @@ def test_index_cli_rebuilds_from_postgres_alone_including_sparse_products(
     assert len(docs) == 2
     assert "First\nSecond" in docs[0].text
     executable = Path(sys.executable).with_name(
-        "coffee-curator.exe" if os.name == "nt" else "coffee-curator"
+        "coffee-curator.exe" if os.name == "win32" else "coffee-curator"
     )
     for _ in range(2):
         output = subprocess.run(
@@ -82,6 +88,7 @@ def test_index_cli_rebuilds_from_postgres_alone_including_sparse_products(
         )
         assert output.returncode == 0, output.stderr
         assert "Index: replaced" in output.stdout
+        assert "batches: 1" in output.stdout
         assert "test-local-key" not in output.stderr + output.stdout
         assert stored_rows(database) == before
         stored = list(vector_db.collections.use(ALIAS).iterator(include_vector=True))
@@ -89,4 +96,4 @@ def test_index_cli_rebuilds_from_postgres_alone_including_sparse_products(
         assert {o.uuid: o.properties["text"] for o in stored} == {
             d.id: d.text for d in docs
         }
-    assert local_hub == [d.text for d in docs] * 2
+    assert local_hub == [[d.text for d in docs], [d.text for d in docs]]

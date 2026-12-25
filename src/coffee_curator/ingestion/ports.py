@@ -1,9 +1,12 @@
 """Ports that decouple indexing from embedding and vector store vendors."""
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from .documents import Document
+
+type IndexOutcome = Literal["replaced", "unchanged", "unknown"]
+type FailureReplacement = Literal["unchanged", "unknown"]
 
 
 @dataclass(frozen=True)
@@ -13,7 +16,7 @@ class EmbeddedDocument:
 
 
 class Embedder(Protocol):
-    def embed(self, text: str) -> list[float]: ...
+    def embed_batch(self, texts: list[str]) -> list[list[float]]: ...
 
 
 class SearchIndex(Protocol):
@@ -31,12 +34,16 @@ class IndexFailure(Exception):
         reason: str,
         *,
         kind: str = "external_dependency",
-        document: Document | None = None,
+        documents: tuple[Document, ...] = (),
+        batch_index: int | None = None,
         status: int | None = None,
+        replacement: FailureReplacement = "unchanged",
     ) -> None:
         super().__init__(reason)
         self.stage = stage
         self.reason = reason
         self.kind = kind
-        self.document = document
+        self.documents = documents
+        self.batch_index = batch_index
         self.status = status
+        self.replacement: FailureReplacement = replacement

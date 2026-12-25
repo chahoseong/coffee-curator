@@ -67,6 +67,7 @@ def test_insert_failure_preserves_previous_index_and_cleans_up_candidate(
         )
 
     assert captured.value.stage == "insert"
+    assert captured.value.replacement == "unchanged"
     assert vector_db.alias.get(alias_name=storage.ALIAS) == before
     assert len(vector_db.collections.list_all()) == 1
     target = vector_db.collections.use(storage.ALIAS)
@@ -74,3 +75,24 @@ def test_insert_failure_preserves_previous_index_and_cleans_up_candidate(
         v.properties["code"]
         for v in target.query.near_vector(near_vector=[1.0, 0.0], limit=3).objects
     ] == ["original"]
+
+
+def test_lost_alias_update_response_reports_unknown_replacement(
+    vector_db: WeaviateClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = storage.WeaviateIndex.from_environment()
+    store.replace([row("before", [0.0, 1.0])])
+    alias_api = type(vector_db.alias)
+    original = vector_db.alias.update
+
+    def commit_then_lose_response(*args: object, **kwargs: str) -> None:
+        original(**kwargs)
+        raise TimeoutError("lost response after alias switch")
+
+    monkeypatch.setattr(alias_api, "update", commit_then_lose_response)
+
+    with pytest.raises(IndexFailure) as captured:
+        store.replace([row("after", [1.0, 0.0])])
+
+    assert captured.value.stage == "publish"
+    assert captured.value.replacement == "unknown"

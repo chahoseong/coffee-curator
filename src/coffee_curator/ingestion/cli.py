@@ -172,9 +172,10 @@ def _run_index() -> int:
     logger = logging.getLogger(index.__name__)
     print(f"Run ID: {result.run_id}")
     print(
-        f"Products: {result.total}, documents: {result.prepared}, embeddings: {result.embedded}"
+        f"Products: {result.total}, documents: {result.prepared}, "
+        f"embeddings: {result.embedded}, batches: {result.embed_requests}"
     )
-    print(f"Index: {'replaced' if result.replaced else 'unchanged'}")
+    print(f"Index: {result.replacement}")
     if result.failure is None:
         logger.info(
             "index_finished",
@@ -183,6 +184,8 @@ def _run_index() -> int:
                 "context": {
                     "snapshot_id": result.snapshot_id,
                     "embedded": result.embedded,
+                    "embed_requests": result.embed_requests,
+                    "replacement": result.replacement,
                 },
             },
         )
@@ -196,6 +199,7 @@ def _run_index() -> int:
             "context": {
                 "stage": result.failure.stage,
                 "reason": result.failure.reason,
+                "replacement": result.replacement,
                 "report": str(report),
             },
         },
