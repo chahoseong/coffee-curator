@@ -1,11 +1,20 @@
+import json
 import logging
+import subprocess
+import sys
 from contextlib import contextmanager
-from dataclasses import dataclass, field
 from typing import Any
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
+from langfuse import Langfuse
+from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+    InMemorySpanExporter,
+)
 
+from coffee_curator.recommendation.adapters import langfuse as lf_adapter
 from coffee_curator.recommendation.adapters.langfuse import (
     LangfuseTracer,
     mask_sensitive,
@@ -13,104 +22,20 @@ from coffee_curator.recommendation.adapters.langfuse import (
 from coffee_curator.recommendation.models import RecommendationError, RetrievedBean
 
 
-@dataclass
-class RecordedObservation:
-    name: str
-    as_type: str
-    parent: str | None
-    input: Any
-    model: str | None
-    version: str | None
-    output: Any = None
-    metadata: Any = None
-    level: str | None = None
-    status_message: str | None = None
-    closed: bool = False
-
-    def update(
-        self,
-        *,
-        output: Any | None = None,
-        metadata: Any | None = None,
-        level: str | None = None,
-        status_message: str | None = None,
-    ) -> None:
-        if output is not None:
-            self.output = output
-        if metadata is not None:
-            self.metadata = metadata
-        if level is not None:
-            self.level = level
-        if status_message is not None:
-            self.status_message = status_message
-
-
-@dataclass
-class FakeLangfuseClient:
-    trace_id: str = "trace-abc123"
-    auth_ok: bool = True
-    auth_error: Exception | None = None
-    fail_on_start: set[str] = field(default_factory=set)
-    fail_on_update: set[str] = field(default_factory=set)
-    fail_on_exit: set[str] = field(default_factory=set)
-    fail_on_flush: bool = False
-    observations: list[RecordedObservation] = field(default_factory=list)
-    _stack: list[str] = field(default_factory=list)
-    flushed: int = 0
-    shut_down: int = 0
-
-    def auth_check(self) -> bool:
-        if self.auth_error is not None:
-            raise self.auth_error
-        return self.auth_ok
-
-    def get_current_trace_id(self) -> str | None:
-        return self.trace_id if self._stack else None
-
-    @contextmanager
-    def start_as_current_observation(
-        self,
-        *,
-        name: str,
-        as_type: Any = "span",
-        input: Any | None = None,
-        output: Any | None = None,
-        metadata: Any | None = None,
-        version: str | None = None,
-        model: str | None = None,
-    ) -> Any:
-        if name in self.fail_on_start:
-            raise RuntimeError(f"start failed: {name}")
-        parent = self._stack[-1] if self._stack else None
-        obs = RecordedObservation(
-            name=name,
-            as_type=str(as_type),
-            parent=parent,
-            input=input,
-            model=model,
-            version=version,
-            output=output,
-            metadata=metadata,
-        )
-        if name in self.fail_on_update:
-            obs.update = Mock(side_effect=RuntimeError(f"update failed: {name}"))  # type: ignore[method-assign]
-        self.observations.append(obs)
-        self._stack.append(name)
-        try:
-            yield obs
-            if name in self.fail_on_exit:
-                raise RuntimeError(f"exit failed: {name}")
-        finally:
-            obs.closed = True
-            self._stack.pop()
-
-    def flush(self) -> None:
-        self.flushed += 1
-        if self.fail_on_flush:
-            raise RuntimeError("flush failed")
-
-    def shutdown(self) -> None:
-        self.shut_down += 1
+def _in_memory_langfuse(
+    *, release: str = "abc1234"
+) -> tuple[Langfuse, InMemorySpanExporter]:
+    exporter = InMemorySpanExporter()
+    client = Langfuse(
+        public_key=f"pk-lf-test-{uuid4().hex}",
+        secret_key="sk-lf-test-12345678",
+        base_url="http://127.0.0.1:1",
+        tracer_provider=TracerProvider(),
+        span_exporter=exporter,
+        mask=mask_sensitive,
+        release=release,
+    )
+    return client, exporter
 
 
 def _bean(idx: int) -> RetrievedBean:
@@ -134,22 +59,23 @@ def _adapters() -> tuple[Mock, Mock, Mock]:
     return embedder, retriever, generator
 
 
-def test_traced_recommendation_records_hierarchy_and_all_required_fields(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "true")
-    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://localhost:3000")
-    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test-12345678")
-    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test-12345678")
+def _span_map(exporter: InMemorySpanExporter) -> dict[str, ReadableSpan]:
+    return {span.name: span for span in exporter.get_finished_spans()}
 
-    fake = FakeLangfuseClient()
-    factory = Mock(return_value=fake)
+
+def _attr(span: ReadableSpan, key: str) -> Any:
+    assert span.attributes is not None
+    return span.attributes.get(key)
+
+
+def test_traced_recommendation_records_hierarchy_and_all_required_fields() -> None:
+    client, exporter = _in_memory_langfuse(release="abc1234")
     embedder, retriever, generator = _adapters()
 
-    with LangfuseTracer.from_environment(
+    with LangfuseTracer(
+        client,
         embedding_model="bge-m3",
         chat_model="exaone-4.0-32b",
-        client_factory=factory,
         version="abc1234",
     ) as tracer:
         assert tracer.enabled
@@ -160,41 +86,45 @@ def test_traced_recommendation_records_hierarchy_and_all_required_fields(
             generator=generator,
             top_k=5,
         )
-        assert tracer.trace_id == "trace-abc123"
+        assert tracer.trace_id is not None
 
     assert result.answer == "원두 1을 추천합니다."
-    assert fake.flushed == 1
-    assert fake.shut_down == 1
-    assert factory.call_args.kwargs["release"] == "abc1234"
-
-    by_name = {o.name: o for o in fake.observations}
-    assert list(by_name) == [
+    spans = _span_map(exporter)
+    assert set(spans) == {
         "recommendation",
         "query-embedding",
         "weaviate-vector-search",
         "answer-generation",
-    ]
+    }
 
-    root = by_name["recommendation"]
-    assert root.as_type == "span"
+    root = spans["recommendation"]
+    root_id = root.context.span_id if root.context else None
     assert root.parent is None
-    assert root.version == "abc1234"
-    assert root.input == {"query": "고소한 라테용 원두"}
-    assert root.output == {"answer": "원두 1을 추천합니다."}
-    assert root.closed
+    assert _attr(root, "langfuse.observation.type") == "span"
+    assert _attr(root, "langfuse.version") == "abc1234"
+    assert _attr(root, "langfuse.release") == "abc1234"
+    assert json.loads(_attr(root, "langfuse.observation.input")) == {
+        "query": "고소한 라테용 원두"
+    }
+    assert json.loads(_attr(root, "langfuse.observation.output")) == {
+        "answer": "원두 1을 추천합니다."
+    }
 
-    emb = by_name["query-embedding"]
-    assert emb.as_type == "embedding"
-    assert emb.parent == "recommendation"
-    assert emb.model == "bge-m3"
-    assert emb.input == "고소한 라테용 원두"
-    assert emb.output == {"dimensions": 1024}
+    emb = spans["query-embedding"]
+    assert emb.parent is not None and emb.parent.span_id == root_id
+    assert _attr(emb, "langfuse.observation.type") == "embedding"
+    assert _attr(emb, "langfuse.observation.model.name") == "bge-m3"
+    assert _attr(emb, "langfuse.observation.input") == "고소한 라테용 원두"
+    assert json.loads(_attr(emb, "langfuse.observation.output")) == {"dimensions": 1024}
 
-    ret = by_name["weaviate-vector-search"]
-    assert ret.as_type == "retriever"
-    assert ret.parent == "recommendation"
-    assert ret.input == {"search_method": "cosine_vector", "top_k": 5}
-    assert ret.output == {
+    ret = spans["weaviate-vector-search"]
+    assert ret.parent is not None and ret.parent.span_id == root_id
+    assert _attr(ret, "langfuse.observation.type") == "retriever"
+    assert json.loads(_attr(ret, "langfuse.observation.input")) == {
+        "search_method": "cosine_vector",
+        "top_k": 5,
+    }
+    assert json.loads(_attr(ret, "langfuse.observation.output")) == {
         "candidates": [
             {
                 "rank": 1,
@@ -219,128 +149,97 @@ def test_traced_recommendation_records_hierarchy_and_all_required_fields(
         ]
     }
 
-    gen = by_name["answer-generation"]
-    assert gen.as_type == "generation"
-    assert gen.parent == "recommendation"
-    assert gen.model == "exaone-4.0-32b"
-    assert [m["role"] for m in gen.input] == ["system", "user"]
-    assert "고소한 라테용 원두" in gen.input[1]["content"]
-    assert gen.output == "원두 1을 추천합니다."
+    gen = spans["answer-generation"]
+    assert gen.parent is not None and gen.parent.span_id == root_id
+    assert _attr(gen, "langfuse.observation.type") == "generation"
+    assert _attr(gen, "langfuse.observation.model.name") == "exaone-4.0-32b"
+    gen_input = json.loads(_attr(gen, "langfuse.observation.input"))
+    assert [m["role"] for m in gen_input] == ["system", "user"]
+    assert "고소한 라테용 원두" in gen_input[1]["content"]
+    assert _attr(gen, "langfuse.observation.output") == "원두 1을 추천합니다."
 
 
-def test_disabled_tracing_skips_client_initialization_without_credentials(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("LANGFUSE_TRACING_ENABLED", raising=False)
-    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
-    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
-    monkeypatch.delenv("LANGFUSE_BASE_URL", raising=False)
-
-    factory = Mock()
-    embedder, retriever, generator = _adapters()
-
-    with LangfuseTracer.from_environment(
-        embedding_model="bge-m3",
-        chat_model="exaone-4.0-32b",
-        client_factory=factory,
-        version="abc1234",
-    ) as tracer:
-        assert not tracer.enabled
-        result = tracer.recommend(
-            "고소한 원두", embedder=embedder, retriever=retriever, generator=generator
-        )
-
-    assert result.answer == "원두 1을 추천합니다."
-    factory.assert_not_called()
-
-
-def test_missing_credentials_warns_and_runs_recommendation_normally(
+def test_observation_update_failure_still_closes_span_and_preserves_hierarchy(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "true")
-    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://localhost:3000")
-    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
-    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
-
-    factory = Mock()
+    client, exporter = _in_memory_langfuse()
     embedder, retriever, generator = _adapters()
+    original_start = client.start_as_current_observation
 
-    with (
-        caplog.at_level(logging.WARNING),
-        LangfuseTracer.from_environment(
-            embedding_model="bge-m3",
-            chat_model="exaone-4.0-32b",
-            client_factory=factory,
-            version="abc1234",
-        ) as tracer,
-    ):
-        assert not tracer.enabled
-        result = tracer.recommend(
-            "고소한 원두", embedder=embedder, retriever=retriever, generator=generator
-        )
+    @contextmanager
+    def fail_retriever_update(*args: Any, **kwargs: Any) -> Any:
+        with original_start(*args, **kwargs) as obs:
+            if kwargs.get("name") == "weaviate-vector-search":
+                monkeypatch.setattr(
+                    obs, "update", Mock(side_effect=RuntimeError("update failed"))
+                )
+            yield obs
 
-    assert result.answer == "원두 1을 추천합니다."
-    factory.assert_not_called()
-    assert any(r.getMessage() == "langfuse_missing_config" for r in caplog.records)
-
-
-@pytest.mark.parametrize(
-    ("auth_ok", "auth_error", "expected_event"),
-    [
-        (False, None, "langfuse_auth_failed"),
-        (True, ConnectionError("refused"), "langfuse_unavailable"),
-    ],
-    ids=["invalid-auth", "unreachable"],
-)
-def test_startup_connection_or_auth_failure_warns_and_falls_back(
-    auth_ok: bool,
-    auth_error: Exception | None,
-    expected_event: str,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "true")
-    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://127.0.0.1:39999")
-    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test-12345678")
-    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test-12345678")
-
-    fake = FakeLangfuseClient(auth_ok=auth_ok, auth_error=auth_error)
-    embedder, retriever, generator = _adapters()
-
-    with (
-        caplog.at_level(logging.WARNING),
-        LangfuseTracer.from_environment(
-            embedding_model="bge-m3",
-            chat_model="exaone-4.0-32b",
-            client_factory=lambda **_: fake,
-            version="abc1234",
-        ) as tracer,
-    ):
-        assert not tracer.enabled
-        result = tracer.recommend(
-            "산미 원두", embedder=embedder, retriever=retriever, generator=generator
-        )
-
-    assert result.answer == "원두 1을 추천합니다."
-    assert fake.shut_down == 1
-    assert any(r.getMessage() == expected_event for r in caplog.records)
-
-
-def test_runtime_observability_errors_never_duplicate_inner_calls_or_fail_recommendation(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    fake = FakeLangfuseClient(
-        fail_on_start={"query-embedding"},
-        fail_on_update={"weaviate-vector-search"},
-        fail_on_exit={"answer-generation"},
-        fail_on_flush=True,
-    )
-    embedder, retriever, generator = _adapters()
+    monkeypatch.setattr(client, "start_as_current_observation", fail_retriever_update)
 
     with (
         caplog.at_level(logging.WARNING),
         LangfuseTracer(
-            fake, embedding_model="bge-m3", chat_model="exaone-4.0-32b", version="abc"
+            client,
+            embedding_model="bge-m3",
+            chat_model="exaone-4.0-32b",
+            version="abc1234",
+        ) as tracer,
+    ):
+        result = tracer.recommend(
+            "고소한 원두", embedder=embedder, retriever=retriever, generator=generator
+        )
+
+    assert result.answer == "원두 1을 추천합니다."
+    embedder.embed_query.assert_called_once_with("고소한 원두")
+    retriever.search.assert_called_once()
+    generator.generate.assert_called_once()
+
+    spans = _span_map(exporter)
+    assert set(spans) == {
+        "recommendation",
+        "query-embedding",
+        "weaviate-vector-search",
+        "answer-generation",
+    }
+    root_id = spans["recommendation"].context.span_id
+    assert spans["weaviate-vector-search"].parent is not None
+    assert spans["weaviate-vector-search"].parent.span_id == root_id
+    # Generation must remain a direct child of recommendation, not the failed retriever.
+    assert spans["answer-generation"].parent is not None
+    assert spans["answer-generation"].parent.span_id == root_id
+    assert any(
+        r.getMessage() == "langfuse_observation_update_failed" for r in caplog.records
+    )
+
+
+def test_start_exit_and_flush_failures_never_duplicate_inner_calls(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    client, _ = _in_memory_langfuse()
+    embedder, retriever, generator = _adapters()
+    original_start = client.start_as_current_observation
+
+    @contextmanager
+    def flaky_start(*args: Any, **kwargs: Any) -> Any:
+        name = kwargs.get("name")
+        if name == "query-embedding":
+            raise RuntimeError("start failed")
+        with original_start(*args, **kwargs) as obs:
+            yield obs
+            if name == "answer-generation":
+                raise RuntimeError("exit failed")
+
+    monkeypatch.setattr(client, "start_as_current_observation", flaky_start)
+    monkeypatch.setattr(client, "flush", Mock(side_effect=RuntimeError("flush failed")))
+
+    with (
+        caplog.at_level(logging.WARNING),
+        LangfuseTracer(
+            client,
+            embedding_model="bge-m3",
+            chat_model="exaone-4.0-32b",
+            version="abc",
         ) as tracer,
     ):
         result = tracer.recommend(
@@ -357,8 +256,8 @@ def test_runtime_observability_errors_never_duplicate_inner_calls_or_fail_recomm
     assert "langfuse_flush_failed" in events
 
 
-def test_recommendation_error_propagates_and_marks_observations_as_error() -> None:
-    fake = FakeLangfuseClient()
+def test_recommendation_error_propagates_and_closes_spans_with_error_level() -> None:
+    client, exporter = _in_memory_langfuse()
     embedder, retriever, generator = _adapters()
     generator.generate.side_effect = RecommendationError(
         "generate", "http_error", status=503
@@ -366,7 +265,10 @@ def test_recommendation_error_propagates_and_marks_observations_as_error() -> No
 
     with (
         LangfuseTracer(
-            fake, embedding_model="bge-m3", chat_model="exaone-4.0-32b", version="abc"
+            client,
+            embedding_model="bge-m3",
+            chat_model="exaone-4.0-32b",
+            version="abc",
         ) as tracer,
         pytest.raises(RecommendationError) as caught,
     ):
@@ -375,28 +277,169 @@ def test_recommendation_error_propagates_and_marks_observations_as_error() -> No
         )
 
     assert caught.value.stage == "generate"
-    by_name = {o.name: o for o in fake.observations}
-    assert by_name["answer-generation"].level == "ERROR"
-    assert by_name["recommendation"].level == "ERROR"
-    assert by_name["recommendation"].closed
+    spans = _span_map(exporter)
+    assert _attr(spans["answer-generation"], "langfuse.observation.level") == "ERROR"
+    assert _attr(spans["recommendation"], "langfuse.observation.level") == "ERROR"
 
 
-def test_mask_sensitive_redacts_secrets_and_pii_while_preserving_product_urls() -> None:
-    sample = {
-        "Authorization": "Bearer super-secret-value",
-        "query": "내 이메일 user@example.com, 연락처 010-1234-5678, 키 sk-lf-1234567890",
-        "pageUrl": "https://unspecialty.com/product/detail.html?product_no=1148",
-        "nested": ["Bearer token-xyz", "pk-lf-abcdefghij", "고소한 아몬드"],
-    }
+def test_disabled_tracing_skips_sdk_import_and_git_lookup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("LANGFUSE_TRACING_ENABLED", raising=False)
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_BASE_URL", raising=False)
 
-    masked = mask_sensitive(data=sample)
+    git_mock = Mock(side_effect=AssertionError("git should not be called"))
+    monkeypatch.setattr(lf_adapter, "_git_commit", git_mock)
+    embedder, retriever, generator = _adapters()
 
-    assert masked["Authorization"] == "[REDACTED]"
-    assert "user@example.com" not in masked["query"]
-    assert "010-1234-5678" not in masked["query"]
-    assert "sk-lf-1234567890" not in masked["query"]
-    assert (
-        masked["pageUrl"]
-        == "https://unspecialty.com/product/detail.html?product_no=1148"
+    with LangfuseTracer.from_environment(
+        embedding_model="bge-m3", chat_model="exaone-4.0-32b"
+    ) as tracer:
+        assert not tracer.enabled
+        result = tracer.recommend(
+            "고소한 원두", embedder=embedder, retriever=retriever, generator=generator
+        )
+
+    assert result.answer == "원두 1을 추천합니다."
+    git_mock.assert_not_called()
+
+    # Verify in a fresh interpreter that importing the adapter and disabling tracing
+    # never imports the langfuse SDK at runtime.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys; "
+                "from coffee_curator.recommendation.adapters.langfuse import LangfuseTracer; "
+                "t = LangfuseTracer.from_environment(embedding_model='bge-m3', chat_model='exaone-4.0-32b'); "
+                "assert not t.enabled and 'langfuse' not in sys.modules"
+            ),
+        ],
+        check=True,
+        timeout=15,
     )
-    assert masked["nested"] == ["Bearer [REDACTED]", "[REDACTED_KEY]", "고소한 아몬드"]
+
+
+def test_missing_credentials_warns_and_skips_git_and_sdk(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "true")
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://localhost:3000")
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+
+    git_mock = Mock(side_effect=AssertionError("git should not be called"))
+    monkeypatch.setattr(lf_adapter, "_git_commit", git_mock)
+    embedder, retriever, generator = _adapters()
+
+    with (
+        caplog.at_level(logging.WARNING),
+        LangfuseTracer.from_environment(
+            embedding_model="bge-m3", chat_model="exaone-4.0-32b"
+        ) as tracer,
+    ):
+        assert not tracer.enabled
+        result = tracer.recommend(
+            "고소한 원두", embedder=embedder, retriever=retriever, generator=generator
+        )
+
+    assert result.answer == "원두 1을 추천합니다."
+    git_mock.assert_not_called()
+    assert any(r.getMessage() == "langfuse_missing_config" for r in caplog.records)
+
+
+@pytest.mark.parametrize(
+    ("auth_side_effect", "expected_event"),
+    [
+        (lambda: False, "langfuse_auth_failed"),
+        (Mock(side_effect=ConnectionError("refused")), "langfuse_unavailable"),
+    ],
+    ids=["invalid-auth", "unreachable"],
+)
+def test_startup_connection_or_auth_failure_warns_and_falls_back(
+    auth_side_effect: Any,
+    expected_event: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "true")
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://127.0.0.1:39999")
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test-12345678")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test-12345678")
+
+    stub_client = Mock()
+    stub_client.auth_check.side_effect = auth_side_effect
+    monkeypatch.setattr("langfuse.Langfuse", Mock(return_value=stub_client))
+    embedder, retriever, generator = _adapters()
+
+    with (
+        caplog.at_level(logging.WARNING),
+        LangfuseTracer.from_environment(
+            embedding_model="bge-m3", chat_model="exaone-4.0-32b", version="abc1234"
+        ) as tracer,
+    ):
+        assert not tracer.enabled
+        result = tracer.recommend(
+            "산미 원두", embedder=embedder, retriever=retriever, generator=generator
+        )
+
+    assert result.answer == "원두 1을 추천합니다."
+    stub_client.shutdown.assert_called_once()
+    assert any(r.getMessage() == expected_event for r in caplog.records)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("dev@example.com으로 연락주세요", "[REDACTED_EMAIL]으로 연락주세요"),
+        ("이메일dev@example.com입니다", "이메일[REDACTED_EMAIL]입니다"),
+        ("010-0000-0000입니다", "[REDACTED_PHONE]입니다"),
+        ("연락처01012345678로 주세요", "연락처[REDACTED_PHONE]로 주세요"),
+        ("sk-test-0000000000입니다", "[REDACTED_KEY]입니다"),
+        ("키pk-lf-abcdefgh1234로 인증", "키[REDACTED_KEY]로 인증"),
+        ("Bearer secret.token입니다", "Bearer [REDACTED]입니다"),
+        (
+            "https://unspecialty.com/product/detail.html?product_no=1148",
+            "https://unspecialty.com/product/detail.html?product_no=1148",
+        ),
+        (
+            "산미 4/5, 아그트론 98.8, 고도 2,000m, 코코아와 견과류",
+            "산미 4/5, 아그트론 98.8, 고도 2,000m, 코코아와 견과류",
+        ),
+    ],
+)
+def test_mask_sensitive_handles_korean_particles_and_preserves_coffee_data(
+    raw: str, expected: str
+) -> None:
+    assert mask_sensitive(data=raw) == expected
+
+
+def test_mask_sensitive_is_applied_to_exported_langfuse_spans() -> None:
+    client, exporter = _in_memory_langfuse()
+    embedder, retriever, generator = _adapters()
+    query = "dev@example.com으로 010-0000-0000입니다 sk-test-0000000000입니다 추천해줘"
+
+    with LangfuseTracer(
+        client, embedding_model="bge-m3", chat_model="exaone-4.0-32b", version="abc"
+    ) as tracer:
+        tracer.recommend(
+            query, embedder=embedder, retriever=retriever, generator=generator
+        )
+
+    spans = _span_map(exporter)
+    root_query = json.loads(
+        _attr(spans["recommendation"], "langfuse.observation.input")
+    )["query"]
+    emb_input = _attr(spans["query-embedding"], "langfuse.observation.input")
+    for recorded in (root_query, emb_input):
+        assert "dev@example.com" not in recorded
+        assert "010-0000-0000" not in recorded
+        assert "sk-test-0000000000" not in recorded
+        assert "[REDACTED_EMAIL]으로" in recorded
+        assert "[REDACTED_PHONE]입니다" in recorded
+        assert "[REDACTED_KEY]입니다" in recorded
+    ret_output = _attr(spans["weaviate-vector-search"], "langfuse.observation.output")
+    assert "https://unspecialty.com/product/detail.html?product_no=101" in ret_output

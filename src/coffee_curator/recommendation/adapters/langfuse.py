@@ -4,15 +4,17 @@ import logging
 import os
 import re
 import subprocess
-from collections.abc import Callable
-from contextlib import AbstractContextManager
-from typing import Any, Literal, Protocol, Self, cast
+from collections.abc import Iterator
+from contextlib import AbstractContextManager, contextmanager
+from typing import TYPE_CHECKING, Any, Literal, Self
 
-from langfuse import Langfuse
-
+from ...log_context import bind_run_id
 from .. import service
 from ..models import RecommendationResult, RetrievedBean
 from ..ports import AnswerGenerator, BeanRetriever, QueryEmbedder
+
+if TYPE_CHECKING:
+    from langfuse import Langfuse
 
 logger = logging.getLogger(__name__)
 
@@ -20,43 +22,14 @@ _DEFAULT_TIMEOUT_SECONDS = 3
 _SENSITIVE_KEY_PATTERN = re.compile(
     r"(?i)(authorization|api[_-]?key|secret|password|token|cookie)"
 )
-_BEARER_PATTERN = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._\-]+")
-_API_KEY_PATTERN = re.compile(r"\b(?:sk|pk)-[A-Za-z0-9_\-]{8,}\b")
-_EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
-_PHONE_PATTERN = re.compile(r"\b01[016789][-\s]?\d{3,4}[-\s]?\d{4}\b")
-
-
-class _Observation(Protocol):
-    def update(
-        self,
-        *,
-        output: Any | None = None,
-        metadata: Any | None = None,
-        level: Literal["DEBUG", "DEFAULT", "WARNING", "ERROR"] | None = None,
-        status_message: str | None = None,
-    ) -> Any: ...
-
-
-class _LangfuseClient(Protocol):
-    def start_as_current_observation(
-        self,
-        *,
-        name: str,
-        as_type: Literal["span", "embedding", "retriever", "generation"] = "span",
-        input: Any | None = None,
-        output: Any | None = None,
-        metadata: Any | None = None,
-        version: str | None = None,
-        model: str | None = None,
-    ) -> AbstractContextManager[Any]: ...
-
-    def get_current_trace_id(self) -> str | None: ...
-
-    def auth_check(self) -> bool: ...
-
-    def flush(self) -> None: ...
-
-    def shutdown(self) -> None: ...
+_BEARER_PATTERN = re.compile(r"(?i)(?<![A-Za-z0-9])Bearer\s+[A-Za-z0-9._\-]+")
+_API_KEY_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9_\-])(?:sk|pk)-[A-Za-z0-9_\-]{8,}(?![A-Za-z0-9_\-])"
+)
+_EMAIL_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}(?![A-Za-z0-9])"
+)
+_PHONE_PATTERN = re.compile(r"(?<!\d)01[016789][-\s]?\d{3,4}[-\s]?\d{4}(?!\d)")
 
 
 def mask_sensitive(*, data: Any, **kwargs: Any) -> Any:
@@ -98,89 +71,213 @@ def _warn(event: str, **context: object) -> None:
     logger.warning(event, extra={"context": context})
 
 
-def _observe[T](
-    client: _LangfuseClient,
+def _safe_shutdown(client: Langfuse) -> None:
+    try:
+        client.shutdown()
+    except Exception as exc:  # noqa: BLE001
+        _warn("langfuse_shutdown_failed", reason=type(exc).__name__)
+
+
+def _safe_trace_id(client: Langfuse) -> str | None:
+    try:
+        return client.get_current_trace_id()
+    except Exception as exc:  # noqa: BLE001
+        _warn("langfuse_trace_id_failed", reason=type(exc).__name__)
+        return None
+
+
+def _connect_client(version: str | None) -> tuple[Langfuse, str] | None:
+    base_url = os.getenv("LANGFUSE_BASE_URL", "").strip()
+    public_key = os.getenv("LANGFUSE_PUBLIC_KEY", "").strip()
+    secret_key = os.getenv("LANGFUSE_SECRET_KEY", "").strip()
+    missing = [
+        name
+        for name, val in (
+            ("LANGFUSE_BASE_URL", base_url),
+            ("LANGFUSE_PUBLIC_KEY", public_key),
+            ("LANGFUSE_SECRET_KEY", secret_key),
+        )
+        if not val
+    ]
+    if missing:
+        _warn("langfuse_missing_config", missing=missing)
+        return None
+
+    app_version = version if version is not None else _git_commit()
+    from langfuse import Langfuse as LangfuseSDK
+
+    client: Langfuse | None = None
+    try:
+        client = LangfuseSDK(
+            public_key=public_key,
+            secret_key=secret_key,
+            base_url=base_url,
+            release=app_version,
+            mask=mask_sensitive,
+            timeout=_DEFAULT_TIMEOUT_SECONDS,
+            tracing_enabled=True,
+        )
+        if not client.auth_check():
+            _warn("langfuse_auth_failed", base_url=base_url)
+            _safe_shutdown(client)
+            return None
+        return client, app_version
+    except Exception as exc:  # noqa: BLE001
+        _warn("langfuse_unavailable", base_url=base_url, reason=type(exc).__name__)
+        if client is not None:
+            _safe_shutdown(client)
+        return None
+
+
+class _ObservationRecorder:
+    """Safe wrapper around an active Langfuse observation (no-op if start failed)."""
+
+    def __init__(self, obs: Any | None, name: str) -> None:
+        self._obs = obs
+        self._name = name
+
+    def update(
+        self,
+        *,
+        output: Any | None = None,
+        metadata: Any | None = None,
+        level: Literal["DEBUG", "DEFAULT", "WARNING", "ERROR"] | None = None,
+        status_message: str | None = None,
+    ) -> None:
+        if self._obs is None:
+            return
+        try:
+            self._obs.update(
+                output=output,
+                metadata=metadata,
+                level=level,
+                status_message=status_message,
+            )
+        except Exception as exc:  # noqa: BLE001
+            _warn(
+                "langfuse_observation_update_failed",
+                name=self._name,
+                reason=type(exc).__name__,
+            )
+
+
+def _start_observation(
+    client: Langfuse,
     *,
     name: str,
     as_type: Literal["span", "embedding", "retriever", "generation"],
     input_data: Any,
-    fn: Callable[[], T],
-    build_output: Callable[[T], Any],
-    build_metadata: Callable[[T], Any] | None = None,
-    model: str | None = None,
-    version: str | None = None,
-    on_start: Callable[[], None] | None = None,
-) -> T:
-    """Run fn() exactly once while isolating all Langfuse lifecycle errors."""
-    cm: AbstractContextManager[Any] | None = None
-    obs: _Observation | None = None
-    try:
-        cm = client.start_as_current_observation(
+    model: str | None,
+    version: str | None,
+) -> AbstractContextManager[Any]:
+    if as_type == "generation":
+        return client.start_as_current_observation(
             name=name,
-            as_type=as_type,
+            as_type="generation",
             input=input_data,
             model=model,
             version=version,
         )
+    if as_type == "embedding":
+        return client.start_as_current_observation(
+            name=name,
+            as_type="embedding",
+            input=input_data,
+            model=model,
+            version=version,
+        )
+    if as_type == "retriever":
+        return client.start_as_current_observation(
+            name=name, as_type="retriever", input=input_data, version=version
+        )
+    return client.start_as_current_observation(
+        name=name, as_type="span", input=input_data, version=version
+    )
+
+
+@contextmanager
+def _observation(
+    client: Langfuse,
+    *,
+    name: str,
+    as_type: Literal["span", "embedding", "retriever", "generation"],
+    input_data: Any,
+    model: str | None = None,
+    version: str | None = None,
+) -> Iterator[_ObservationRecorder]:
+    """Open and ALWAYS close a Langfuse observation without failing or repeating work."""
+    cm: AbstractContextManager[Any] | None = None
+    obs: Any | None = None
+    try:
+        cm = _start_observation(
+            client,
+            name=name,
+            as_type=as_type,
+            input_data=input_data,
+            model=model,
+            version=version,
+        )
         obs = cm.__enter__()
-        if on_start is not None:
-            on_start()
-    except Exception as exc:  # noqa: BLE001 - observability must never break recommendation
+    except Exception as exc:  # noqa: BLE001
         _warn("langfuse_observation_start_failed", name=name, reason=type(exc).__name__)
         cm = None
         obs = None
 
+    recorder = _ObservationRecorder(obs, name)
+    inner_exc: BaseException | None = None
     try:
-        result = fn()
-    except Exception as inner_exc:
+        yield recorder
+    except BaseException as exc:
+        inner_exc = exc
+        recorder.update(level="ERROR", status_message=type(exc).__name__)
+        raise
+    finally:
         if cm is not None:
             try:
-                if obs is not None:
-                    obs.update(level="ERROR", status_message=type(inner_exc).__name__)
-                cm.__exit__(type(inner_exc), inner_exc, inner_exc.__traceback__)
-            except Exception as obs_exc:  # noqa: BLE001
+                if inner_exc is None:
+                    cm.__exit__(None, None, None)
+                else:
+                    cm.__exit__(type(inner_exc), inner_exc, inner_exc.__traceback__)
+            except Exception as exc:  # noqa: BLE001
                 _warn(
                     "langfuse_observation_end_failed",
                     name=name,
-                    reason=type(obs_exc).__name__,
+                    reason=type(exc).__name__,
                 )
-        raise
 
-    if cm is not None:
-        try:
-            if obs is not None:
-                metadata = build_metadata(result) if build_metadata else None
-                obs.update(output=build_output(result), metadata=metadata)
-            cm.__exit__(None, None, None)
-        except Exception as obs_exc:  # noqa: BLE001
-            _warn(
-                "langfuse_observation_end_failed",
-                name=name,
-                reason=type(obs_exc).__name__,
-            )
-    return result
+
+def _candidate_record(rank: int, bean: RetrievedBean) -> dict[str, object]:
+    return {
+        "rank": rank,
+        "productNo": bean.product_no,
+        "code": bean.code,
+        "name": bean.display_name,
+        "distance": bean.distance,
+        "text": bean.text,
+        "pageUrl": bean.page_url,
+        "snapshotId": bean.snapshot_id,
+    }
 
 
 class TracingEmbedder:
     """Decorator over QueryEmbedder recording input text and model (never vector values)."""
 
-    def __init__(
-        self, inner: QueryEmbedder, client: _LangfuseClient, *, model: str
-    ) -> None:
+    def __init__(self, inner: QueryEmbedder, client: Langfuse, *, model: str) -> None:
         self._inner = inner
         self._client = client
         self._model = model
 
     def embed_query(self, text: str) -> list[float]:
-        return _observe(
+        with _observation(
             self._client,
             name="query-embedding",
             as_type="embedding",
             input_data=text,
             model=self._model,
-            fn=lambda: self._inner.embed_query(text),
-            build_output=lambda vec: {"dimensions": len(vec)},
-        )
+        ) as obs:
+            vector = self._inner.embed_query(text)
+            obs.update(output={"dimensions": len(vector)})
+            return vector
 
 
 class TracingRetriever:
@@ -189,7 +286,7 @@ class TracingRetriever:
     def __init__(
         self,
         inner: BeanRetriever,
-        client: _LangfuseClient,
+        client: Langfuse,
         *,
         search_method: str = "cosine_vector",
     ) -> None:
@@ -198,42 +295,34 @@ class TracingRetriever:
         self._search_method = search_method
 
     def search(self, vector: list[float], *, limit: int) -> list[RetrievedBean]:
-        return _observe(
+        with _observation(
             self._client,
             name="weaviate-vector-search",
             as_type="retriever",
             input_data={"search_method": self._search_method, "top_k": limit},
-            fn=lambda: self._inner.search(vector, limit=limit),
-            build_output=lambda beans: {
-                "candidates": [
-                    {
-                        "rank": rank,
-                        "productNo": bean.product_no,
-                        "code": bean.code,
-                        "name": bean.display_name,
-                        "distance": bean.distance,
-                        "text": bean.text,
-                        "pageUrl": bean.page_url,
-                        "snapshotId": bean.snapshot_id,
-                    }
-                    for rank, bean in enumerate(beans, start=1)
-                ]
-            },
-        )
+        ) as obs:
+            beans = self._inner.search(vector, limit=limit)
+            obs.update(
+                output={
+                    "candidates": [
+                        _candidate_record(rank, bean)
+                        for rank, bean in enumerate(beans, start=1)
+                    ]
+                }
+            )
+            return beans
 
 
 class TracingGenerator:
     """Decorator over AnswerGenerator recording model, prompts, and raw LLM answer."""
 
-    def __init__(
-        self, inner: AnswerGenerator, client: _LangfuseClient, *, model: str
-    ) -> None:
+    def __init__(self, inner: AnswerGenerator, client: Langfuse, *, model: str) -> None:
         self._inner = inner
         self._client = client
         self._model = model
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
-        return _observe(
+        with _observation(
             self._client,
             name="answer-generation",
             as_type="generation",
@@ -242,9 +331,10 @@ class TracingGenerator:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            fn=lambda: self._inner.generate(system_prompt, user_prompt),
-            build_output=str,
-        )
+        ) as obs:
+            answer = self._inner.generate(system_prompt, user_prompt)
+            obs.update(output=answer)
+            return answer
 
 
 class LangfuseTracer:
@@ -252,11 +342,11 @@ class LangfuseTracer:
 
     def __init__(
         self,
-        client: _LangfuseClient | None,
+        client: Langfuse | None,
         *,
-        embedding_model: str,
-        chat_model: str,
-        version: str,
+        embedding_model: str = "",
+        chat_model: str = "",
+        version: str = "unknown",
     ) -> None:
         self._client = client
         self._embedding_model = embedding_model
@@ -269,94 +359,24 @@ class LangfuseTracer:
         return self._client is not None
 
     @classmethod
+    def disabled(cls) -> Self:
+        return cls(None)
+
+    @classmethod
     def from_environment(
         cls,
         *,
         embedding_model: str,
         chat_model: str,
-        client_factory: Callable[..., _LangfuseClient] | None = None,
         version: str | None = None,
     ) -> Self:
-        app_version = version if version is not None else _git_commit()
-        flag = os.getenv("LANGFUSE_TRACING_ENABLED", "false").strip().lower()
-        if flag != "true":
-            return cls(
-                None,
-                embedding_model=embedding_model,
-                chat_model=chat_model,
-                version=app_version,
-            )
+        if os.getenv("LANGFUSE_TRACING_ENABLED", "false").strip().lower() != "true":
+            return cls.disabled()
 
-        base_url = os.getenv("LANGFUSE_BASE_URL", "").strip()
-        public_key = os.getenv("LANGFUSE_PUBLIC_KEY", "").strip()
-        secret_key = os.getenv("LANGFUSE_SECRET_KEY", "").strip()
-        missing = [
-            name
-            for name, val in (
-                ("LANGFUSE_BASE_URL", base_url),
-                ("LANGFUSE_PUBLIC_KEY", public_key),
-                ("LANGFUSE_SECRET_KEY", secret_key),
-            )
-            if not val
-        ]
-        if missing:
-            _warn("langfuse_missing_config", missing=missing)
-            return cls(
-                None,
-                embedding_model=embedding_model,
-                chat_model=chat_model,
-                version=app_version,
-            )
-
-        client: _LangfuseClient | None = None
-        try:
-            if client_factory is not None:
-                client = client_factory(
-                    public_key=public_key,
-                    secret_key=secret_key,
-                    base_url=base_url,
-                    release=app_version,
-                    mask=mask_sensitive,
-                    timeout=_DEFAULT_TIMEOUT_SECONDS,
-                    tracing_enabled=True,
-                )
-            else:
-                client = cast(
-                    _LangfuseClient,
-                    Langfuse(
-                        public_key=public_key,
-                        secret_key=secret_key,
-                        base_url=base_url,
-                        release=app_version,
-                        mask=mask_sensitive,
-                        timeout=_DEFAULT_TIMEOUT_SECONDS,
-                        tracing_enabled=True,
-                    ),
-                )
-            if not client.auth_check():
-                _warn("langfuse_auth_failed", base_url=base_url)
-                _safe_shutdown(client)
-                return cls(
-                    None,
-                    embedding_model=embedding_model,
-                    chat_model=chat_model,
-                    version=app_version,
-                )
-        except Exception as exc:  # noqa: BLE001
-            _warn(
-                "langfuse_unavailable",
-                base_url=base_url,
-                reason=type(exc).__name__,
-            )
-            if client is not None:
-                _safe_shutdown(client)
-            return cls(
-                None,
-                embedding_model=embedding_model,
-                chat_model=chat_model,
-                version=app_version,
-            )
-
+        connected = _connect_client(version)
+        if connected is None:
+            return cls.disabled()
+        client, app_version = connected
         return cls(
             client,
             embedding_model=embedding_model,
@@ -393,44 +413,38 @@ class LangfuseTracer:
         traced_retriever = TracingRetriever(retriever, client)
         traced_generator = TracingGenerator(generator, client, model=self._chat_model)
 
-        def _capture_trace_id() -> None:
-            self.trace_id = client.get_current_trace_id()
-            if self.trace_id:
-                logger.info(
-                    "recommendation_traced",
-                    extra={
-                        "run_id": self.trace_id,
-                        "context": {
-                            "trace_id": self.trace_id,
-                            "version": self._version,
-                        },
-                    },
-                )
-
-        return _observe(
+        with _observation(
             client,
             name="recommendation",
             as_type="span",
             input_data={"query": query.strip()},
             version=self._version,
-            on_start=_capture_trace_id,
-            fn=lambda: service.recommend(
-                query,
-                traced_embedder,
-                traced_retriever,
-                traced_generator,
-                top_k=top_k,
-            ),
-            build_output=lambda result: {"answer": result.answer},
-            build_metadata=lambda result: {
-                "retrieved_count": len(result.candidates),
-                "snapshot_ids": sorted({b.snapshot_id for b in result.candidates}),
-            },
-        )
-
-
-def _safe_shutdown(client: _LangfuseClient) -> None:
-    try:
-        client.shutdown()
-    except Exception as exc:  # noqa: BLE001
-        _warn("langfuse_shutdown_failed", reason=type(exc).__name__)
+        ) as obs:
+            trace_id = _safe_trace_id(client)
+            self.trace_id = trace_id
+            with bind_run_id(trace_id):
+                if trace_id:
+                    logger.info(
+                        "recommendation_traced",
+                        extra={
+                            "context": {
+                                "trace_id": trace_id,
+                                "version": self._version,
+                            }
+                        },
+                    )
+                result = service.recommend(
+                    query,
+                    traced_embedder,
+                    traced_retriever,
+                    traced_generator,
+                    top_k=top_k,
+                )
+            obs.update(
+                output={"answer": result.answer},
+                metadata={
+                    "retrieved_count": len(result.candidates),
+                    "snapshot_ids": sorted({b.snapshot_id for b in result.candidates}),
+                },
+            )
+            return result

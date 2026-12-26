@@ -6,6 +6,7 @@ import logging
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
 from .ingestion import collect, index, transform
 from .ingestion.adapters import snapshots
@@ -15,6 +16,7 @@ from .ingestion.adapters.openai_service_hub import (
 from .ingestion.adapters.snapshots import Failure, Inspection
 from .ingestion.adapters.weaviate import WeaviateIndex
 from .ingestion.ports import IndexFailure
+from .log_context import bind_run_id, current_run_id
 from .recommendation import service as recommendation_service
 from .recommendation.adapters.langfuse import LangfuseTracer
 from .recommendation.adapters.openai_service_hub import (
@@ -32,7 +34,7 @@ class _JsonFormatter(logging.Formatter):
                 "level": record.levelname,
                 "module": record.name,
                 "event": record.getMessage(),
-                "run_id": getattr(record, "run_id", None),
+                "run_id": getattr(record, "run_id", None) or current_run_id(),
                 "context": getattr(record, "context", {}),
             },
             ensure_ascii=False,
@@ -236,40 +238,42 @@ def _run_index() -> int:
 
 def _run_ask(query: str) -> int:
     logger = logging.getLogger(recommendation_service.__name__)
+    fallback_run_id = uuid4().hex
     trace_id: str | None = None
-    try:
-        if not query.strip():
-            raise RecommendationError("input", "empty_query", kind="input")
-        with RecommendationHub.from_environment() as hub:
-            retriever = WeaviateRetriever.from_environment()
-            with LangfuseTracer.from_environment(
-                embedding_model=hub.embedding_model,
-                chat_model=hub.chat_model,
-            ) as tracer:
-                try:
-                    result = tracer.recommend(
-                        query,
-                        embedder=hub,
-                        retriever=retriever,
-                        generator=hub,
-                    )
-                finally:
-                    trace_id = tracer.trace_id
-    except RecommendationError as error:
-        logger.error(
-            "recommendation_failed",
-            extra={
-                "run_id": trace_id,
-                "context": {
-                    "stage": error.stage,
-                    "kind": error.kind,
-                    "reason": error.reason,
-                    "status": error.status,
+    with bind_run_id(fallback_run_id):
+        try:
+            if not query.strip():
+                raise RecommendationError("input", "empty_query", kind="input")
+            with RecommendationHub.from_environment() as hub:
+                retriever = WeaviateRetriever.from_environment()
+                with LangfuseTracer.from_environment(
+                    embedding_model=hub.embedding_model,
+                    chat_model=hub.chat_model,
+                ) as tracer:
+                    try:
+                        result = tracer.recommend(
+                            query,
+                            embedder=hub,
+                            retriever=retriever,
+                            generator=hub,
+                        )
+                    finally:
+                        trace_id = tracer.trace_id
+        except RecommendationError as error:
+            logger.error(
+                "recommendation_failed",
+                extra={
+                    "run_id": trace_id or fallback_run_id,
+                    "context": {
+                        "stage": error.stage,
+                        "kind": error.kind,
+                        "reason": error.reason,
+                        "status": error.status,
+                    },
                 },
-            },
-        )
-        print(f"Ask failed at {error.stage}: {error.reason}", file=sys.stderr)
-        return 2 if error.kind == "input" else 1
+            )
+            print(f"Ask failed at {error.stage}: {error.reason}", file=sys.stderr)
+            return 2 if error.kind == "input" else 1
 
     print(result.answer)
     return 0
