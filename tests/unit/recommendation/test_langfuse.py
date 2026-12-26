@@ -14,6 +14,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
 
+from coffee_curator.log_context import bind_run_id, current_run_id
 from coffee_curator.recommendation.adapters import langfuse as lf_adapter
 from coffee_curator.recommendation.adapters.langfuse import (
     LangfuseTracer,
@@ -66,6 +67,27 @@ def _span_map(exporter: InMemorySpanExporter) -> dict[str, ReadableSpan]:
 def _attr(span: ReadableSpan, key: str) -> Any:
     assert span.attributes is not None
     return span.attributes.get(key)
+
+
+@contextmanager
+def _capture_events() -> Any:
+    events: list[tuple[str, str | None]] = []
+
+    class _Recorder(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            run_id = getattr(record, "run_id", None) or current_run_id()
+            events.append((record.getMessage(), run_id))
+
+    handler = _Recorder()
+    root_logger = logging.getLogger("coffee_curator")
+    previous_level = root_logger.level
+    root_logger.setLevel(logging.INFO)
+    root_logger.addHandler(handler)
+    try:
+        yield events
+    finally:
+        root_logger.removeHandler(handler)
+        root_logger.setLevel(previous_level)
 
 
 def test_traced_recommendation_records_hierarchy_and_all_required_fields() -> None:
@@ -211,6 +233,107 @@ def test_observation_update_failure_still_closes_span_and_preserves_hierarchy(
     assert any(
         r.getMessage() == "langfuse_observation_update_failed" for r in caplog.records
     )
+
+
+def test_root_observation_start_failure_skips_child_traces_and_keeps_fallback_run_id(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, exporter = _in_memory_langfuse()
+    embedder, retriever, generator = _adapters()
+    original_start = client.start_as_current_observation
+
+    def fail_root_only(*args: Any, **kwargs: Any) -> Any:
+        if kwargs.get("name") == "recommendation":
+            raise RuntimeError("root start failed")
+        return original_start(*args, **kwargs)
+
+    monkeypatch.setattr(client, "start_as_current_observation", fail_root_only)
+
+    with (
+        _capture_events() as events,
+        bind_run_id("fallback-run-id"),
+        LangfuseTracer(
+            client,
+            embedding_model="bge-m3",
+            chat_model="exaone-4.0-32b",
+            version="abc1234",
+        ) as tracer,
+    ):
+        result = tracer.recommend(
+            "고소한 원두", embedder=embedder, retriever=retriever, generator=generator
+        )
+        assert tracer.trace_id is None
+
+    assert result.answer == "원두 1을 추천합니다."
+    assert exporter.get_finished_spans() == ()
+    embedder.embed_query.assert_called_once_with("고소한 원두")
+    retriever.search.assert_called_once()
+    generator.generate.assert_called_once()
+    by_event = dict(events)
+    assert by_event["langfuse_observation_start_failed"] == "fallback-run-id"
+    assert by_event["beans_retrieved"] == "fallback-run-id"
+    assert current_run_id() is None
+
+
+@pytest.mark.parametrize(
+    ("failure_point", "expected_warning"),
+    [
+        ("update", "langfuse_observation_update_failed"),
+        ("exit", "langfuse_observation_end_failed"),
+        ("flush", "langfuse_flush_failed"),
+    ],
+    ids=["root-update", "root-exit", "flush"],
+)
+def test_root_lifecycle_warnings_keep_trace_id_and_restore_context_after_exit(
+    failure_point: str,
+    expected_warning: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = _in_memory_langfuse()
+    embedder, retriever, generator = _adapters()
+    original_start = client.start_as_current_observation
+
+    @contextmanager
+    def fault_on_root(*args: Any, **kwargs: Any) -> Any:
+        with original_start(*args, **kwargs) as obs:
+            if kwargs.get("name") == "recommendation" and failure_point == "update":
+                monkeypatch.setattr(
+                    obs, "update", Mock(side_effect=RuntimeError("root update failed"))
+                )
+            yield obs
+            if kwargs.get("name") == "recommendation" and failure_point == "exit":
+                raise RuntimeError("root exit failed")
+
+    if failure_point in {"update", "exit"}:
+        monkeypatch.setattr(client, "start_as_current_observation", fault_on_root)
+    if failure_point == "flush":
+        monkeypatch.setattr(
+            client, "flush", Mock(side_effect=RuntimeError("flush failed"))
+        )
+
+    with _capture_events() as events, bind_run_id("outer-fallback-id"):
+        with LangfuseTracer(
+            client,
+            embedding_model="bge-m3",
+            chat_model="exaone-4.0-32b",
+            version="abc1234",
+        ) as tracer:
+            result = tracer.recommend(
+                "고소한 원두",
+                embedder=embedder,
+                retriever=retriever,
+                generator=generator,
+            )
+            trace_id = tracer.trace_id
+        assert current_run_id() == "outer-fallback-id"
+
+    assert current_run_id() is None
+    assert result.answer == "원두 1을 추천합니다."
+    assert trace_id is not None and trace_id != "outer-fallback-id"
+    by_event = dict(events)
+    assert by_event["recommendation_traced"] == trace_id
+    assert by_event["beans_retrieved"] == trace_id
+    assert by_event[expected_warning] == trace_id
 
 
 def test_start_exit_and_flush_failures_never_duplicate_inner_calls(

@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 from collections.abc import Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from typing import TYPE_CHECKING, Any, Literal, Self
 
 from ...log_context import bind_run_id
@@ -135,6 +135,10 @@ class _ObservationRecorder:
     def __init__(self, obs: Any | None, name: str) -> None:
         self._obs = obs
         self._name = name
+
+    @property
+    def active(self) -> bool:
+        return self._obs is not None
 
     def update(
         self,
@@ -352,6 +356,7 @@ class LangfuseTracer:
         self._embedding_model = embedding_model
         self._chat_model = chat_model
         self._version = version
+        self._run_id_stack = ExitStack()
         self.trace_id: str | None = None
 
     @property
@@ -388,13 +393,16 @@ class LangfuseTracer:
         return self
 
     def __exit__(self, *args: object) -> None:
-        if self._client is None:
-            return
         try:
-            self._client.flush()
-        except Exception as exc:  # noqa: BLE001
-            _warn("langfuse_flush_failed", reason=type(exc).__name__)
-        _safe_shutdown(self._client)
+            if self._client is None:
+                return
+            try:
+                self._client.flush()
+            except Exception as exc:  # noqa: BLE001
+                _warn("langfuse_flush_failed", reason=type(exc).__name__)
+            _safe_shutdown(self._client)
+        finally:
+            self._run_id_stack.close()
 
     def recommend(
         self,
@@ -409,10 +417,6 @@ class LangfuseTracer:
             return service.recommend(query, embedder, retriever, generator, top_k=top_k)
 
         client = self._client
-        traced_embedder = TracingEmbedder(embedder, client, model=self._embedding_model)
-        traced_retriever = TracingRetriever(retriever, client)
-        traced_generator = TracingGenerator(generator, client, model=self._chat_model)
-
         with _observation(
             client,
             name="recommendation",
@@ -420,26 +424,39 @@ class LangfuseTracer:
             input_data={"query": query.strip()},
             version=self._version,
         ) as obs:
+            if not obs.active:
+                return service.recommend(
+                    query, embedder, retriever, generator, top_k=top_k
+                )
+
             trace_id = _safe_trace_id(client)
             self.trace_id = trace_id
-            with bind_run_id(trace_id):
-                if trace_id:
-                    logger.info(
-                        "recommendation_traced",
-                        extra={
-                            "context": {
-                                "trace_id": trace_id,
-                                "version": self._version,
-                            }
-                        },
-                    )
-                result = service.recommend(
-                    query,
-                    traced_embedder,
-                    traced_retriever,
-                    traced_generator,
-                    top_k=top_k,
+            if trace_id:
+                self._run_id_stack.enter_context(bind_run_id(trace_id))
+                logger.info(
+                    "recommendation_traced",
+                    extra={
+                        "context": {
+                            "trace_id": trace_id,
+                            "version": self._version,
+                        }
+                    },
                 )
+
+            traced_embedder = TracingEmbedder(
+                embedder, client, model=self._embedding_model
+            )
+            traced_retriever = TracingRetriever(retriever, client)
+            traced_generator = TracingGenerator(
+                generator, client, model=self._chat_model
+            )
+            result = service.recommend(
+                query,
+                traced_embedder,
+                traced_retriever,
+                traced_generator,
+                top_k=top_k,
+            )
             obs.update(
                 output={"answer": result.answer},
                 metadata={
