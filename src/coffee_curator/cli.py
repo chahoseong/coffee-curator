@@ -85,7 +85,9 @@ def _parser() -> argparse.ArgumentParser:
     ask_parser.add_argument(
         "query", help="Natural language question about coffee preference or drink."
     )
-    ask_parser.add_argument("--log-level", choices=("INFO", "DEBUG"), default="INFO")
+    ask_parser.add_argument(
+        "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
+    )
 
     for cmd in (collect_parser, inspect_parser, transform_parser):
         cmd.add_argument(
@@ -255,10 +257,6 @@ def _run_ask(query: str) -> int:
         return 2 if error.kind == "input" else 1
 
     print(result.answer)
-    if result.candidates:
-        print("\n출처:")
-        for idx, bean in enumerate(result.candidates, start=1):
-            print(f"{idx}. {bean.display_name} - {bean.page_url}")
     return 0
 
 
