@@ -169,3 +169,44 @@ def test_cli_ask_rejects_blank_query_before_contacting_services(
     assert status == 2
     fail.assert_not_called()
     assert "empty_query" in capsys.readouterr().err
+
+
+def test_cli_ask_still_succeeds_and_warns_when_langfuse_config_is_missing(
+    vector_db: WeaviateClient,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    vec = [1.0] + [0.0] * 1023
+    WeaviateIndex.from_environment().replace([_doc(1, vec)])
+    monkeypatch.setenv("LANGFUSE_TRACING_ENABLED", "true")
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
+    monkeypatch.delenv("LANGFUSE_BASE_URL", raising=False)
+
+    def respond(request: httpx2.Request) -> httpx2.Response:
+        if str(request.url).endswith("/embeddings"):
+            return httpx2.Response(200, json={"data": [{"index": 0, "embedding": vec}]})
+        return httpx2.Response(
+            200,
+            json={"choices": [{"message": {"content": "원두 1을 추천합니다."}}]},
+        )
+
+    hub = OpenAIServiceHub(
+        "https://hub.test/v1",
+        "bge-m3",
+        "exaone-4.0-32b",
+        "secret-key",
+        transport=httpx2.MockTransport(respond),
+    )
+    monkeypatch.setattr(OpenAIServiceHub, "from_environment", lambda: hub)
+
+    status = cli.main(["ask", "고소한 원두"])
+
+    assert status == 0
+    captured = capsys.readouterr()
+    assert captured.out == "원두 1을 추천합니다.\n"
+    logs = [json.loads(line) for line in captured.err.splitlines()]
+    assert any(
+        entry["level"] == "WARNING" and entry["event"] == "langfuse_missing_config"
+        for entry in logs
+    )

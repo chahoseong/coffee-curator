@@ -16,6 +16,7 @@ from .ingestion.adapters.snapshots import Failure, Inspection
 from .ingestion.adapters.weaviate import WeaviateIndex
 from .ingestion.ports import IndexFailure
 from .recommendation import service as recommendation_service
+from .recommendation.adapters.langfuse import LangfuseTracer
 from .recommendation.adapters.openai_service_hub import (
     OpenAIServiceHub as RecommendationHub,
 )
@@ -235,22 +236,36 @@ def _run_index() -> int:
 
 def _run_ask(query: str) -> int:
     logger = logging.getLogger(recommendation_service.__name__)
+    trace_id: str | None = None
     try:
         if not query.strip():
             raise RecommendationError("input", "empty_query", kind="input")
         with RecommendationHub.from_environment() as hub:
             retriever = WeaviateRetriever.from_environment()
-            result = recommendation_service.recommend(query, hub, retriever, hub)
+            with LangfuseTracer.from_environment(
+                embedding_model=hub.embedding_model,
+                chat_model=hub.chat_model,
+            ) as tracer:
+                try:
+                    result = tracer.recommend(
+                        query,
+                        embedder=hub,
+                        retriever=retriever,
+                        generator=hub,
+                    )
+                finally:
+                    trace_id = tracer.trace_id
     except RecommendationError as error:
         logger.error(
             "recommendation_failed",
             extra={
+                "run_id": trace_id,
                 "context": {
                     "stage": error.stage,
                     "kind": error.kind,
                     "reason": error.reason,
                     "status": error.status,
-                }
+                },
             },
         )
         print(f"Ask failed at {error.stage}: {error.reason}", file=sys.stderr)
