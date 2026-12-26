@@ -21,6 +21,7 @@ def _properties(doc: Document) -> dict[str, str | int]:
         "productNo": doc.product_no,
         "code": doc.code,
         "snapshotId": doc.snapshot_id,
+        "pageUrl": doc.page_url,
     }
 
 
@@ -44,6 +45,7 @@ def _create_collection(client: WeaviateClient, name: str) -> None:
                 ("productNo", DataType.INT),
                 ("code", DataType.TEXT),
                 ("snapshotId", DataType.TEXT),
+                ("pageUrl", DataType.TEXT),
             )
         ],
     )

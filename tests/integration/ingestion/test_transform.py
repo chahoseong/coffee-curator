@@ -6,7 +6,8 @@ from unittest.mock import Mock
 import psycopg
 import pytest
 
-from coffee_curator.ingestion import cli, collect, transform
+from coffee_curator import cli
+from coffee_curator.ingestion import collect, transform
 from coffee_curator.ingestion.adapters import snapshots
 from tests.fixtures.http_source import BLEND, CATALOG, UnspecialtyHTTP
 from tests.fixtures.snapshots import SnapshotFactory

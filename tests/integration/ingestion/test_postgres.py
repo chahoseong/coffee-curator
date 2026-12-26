@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 
-from coffee_curator.ingestion import cli, transform
+from coffee_curator import cli
+from coffee_curator.ingestion import transform
 from tests.fixtures.http_source import BLEND, CATALOG
 from tests.fixtures.postgres import Database, stored_rows
 from tests.fixtures.snapshots import SnapshotFactory, listing_title

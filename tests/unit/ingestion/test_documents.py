@@ -29,7 +29,12 @@ def bean() -> m.CoffeeProduct:
 
 def test_sparse_product_keeps_known_facts_and_separates_provenance_from_text() -> None:
     doc = build(bean())
-    assert (doc.product_no, doc.code, doc.snapshot_id) == (11, "lot-9", "batch-1")
+    assert (doc.product_no, doc.code, doc.snapshot_id, doc.page_url) == (
+        11,
+        "lot-9",
+        "batch-1",
+        "https://example.org/page",
+    )
     assert doc.text.splitlines() == [
         "상품명: House",
         "로스터리: Example Roaster",

@@ -100,7 +100,11 @@ def run(
                     kind="internal",
                     documents=(
                         Document(
-                            source.product_no, source.code, source.snapshot_id, ""
+                            source.product_no,
+                            source.code,
+                            source.snapshot_id,
+                            source.page_url,
+                            "",
                         ),
                     ),
                 ) from error

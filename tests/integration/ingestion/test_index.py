@@ -6,7 +6,8 @@ from unittest.mock import Mock
 import httpx2
 import pytest
 
-from coffee_curator.ingestion import cli, documents, index, transform
+from coffee_curator import cli
+from coffee_curator.ingestion import documents, index, transform
 from coffee_curator.ingestion import models as m
 from coffee_curator.ingestion.adapters import postgres
 from coffee_curator.ingestion.adapters.openai_service_hub import OpenAIServiceHub

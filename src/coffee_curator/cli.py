@@ -1,4 +1,4 @@
-"""Local CLI commands for the Coffee Curator ingestion pipeline."""
+"""Local CLI entrypoint for Coffee Curator ingestion and recommendation."""
 
 import argparse
 import json
@@ -7,12 +7,20 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import collect, index, transform
-from .adapters import snapshots
-from .adapters.openai_service_hub import OpenAIServiceHub
-from .adapters.snapshots import Failure, Inspection
-from .adapters.weaviate import WeaviateIndex
-from .ports import IndexFailure
+from .ingestion import collect, index, transform
+from .ingestion.adapters import snapshots
+from .ingestion.adapters.openai_service_hub import (
+    OpenAIServiceHub as IngestionHub,
+)
+from .ingestion.adapters.snapshots import Failure, Inspection
+from .ingestion.adapters.weaviate import WeaviateIndex
+from .ingestion.ports import IndexFailure
+from .recommendation import service as recommendation_service
+from .recommendation.adapters.openai_service_hub import (
+    OpenAIServiceHub as RecommendationHub,
+)
+from .recommendation.adapters.weaviate import WeaviateRetriever
+from .recommendation.models import RecommendationError
 
 
 class _JsonFormatter(logging.Formatter):
@@ -33,7 +41,7 @@ class _JsonFormatter(logging.Formatter):
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="coffee-curator",
-        description="Collect, transform, and index Unspecialty coffee bean data.",
+        description="Coffee Curator CLI for ingestion and coffee bean recommendation.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -69,6 +77,15 @@ def _parser() -> argparse.ArgumentParser:
         help="Rebuild the Weaviate search index from PostgreSQL.",
     )
     index_parser.add_argument("--log-level", choices=("INFO", "DEBUG"), default="INFO")
+
+    ask_parser = commands.add_parser(
+        "ask",
+        help="Ask for coffee bean recommendations in natural language.",
+    )
+    ask_parser.add_argument(
+        "query", help="Natural language question about coffee preference or drink."
+    )
+    ask_parser.add_argument("--log-level", choices=("INFO", "DEBUG"), default="INFO")
 
     for cmd in (collect_parser, inspect_parser, transform_parser):
         cmd.add_argument(
@@ -163,7 +180,7 @@ def _run_transform(root: Path, snapshot_id: str) -> int:
 
 def _run_index() -> int:
     try:
-        with OpenAIServiceHub.from_environment() as embedder:
+        with IngestionHub.from_environment() as embedder:
             store = WeaviateIndex.from_environment()
             result = index.run(embedder, store)
     except IndexFailure as error:
@@ -214,6 +231,37 @@ def _run_index() -> int:
     return 2 if result.failure.kind == "input" else 1
 
 
+def _run_ask(query: str) -> int:
+    logger = logging.getLogger(recommendation_service.__name__)
+    try:
+        if not query.strip():
+            raise RecommendationError("input", "empty_query", kind="input")
+        with RecommendationHub.from_environment() as hub:
+            retriever = WeaviateRetriever.from_environment()
+            result = recommendation_service.recommend(query, hub, retriever, hub)
+    except RecommendationError as error:
+        logger.error(
+            "recommendation_failed",
+            extra={
+                "context": {
+                    "stage": error.stage,
+                    "kind": error.kind,
+                    "reason": error.reason,
+                    "status": error.status,
+                }
+            },
+        )
+        print(f"Ask failed at {error.stage}: {error.reason}", file=sys.stderr)
+        return 2 if error.kind == "input" else 1
+
+    print(result.answer)
+    if result.candidates:
+        print("\n출처:")
+        for idx, bean in enumerate(result.candidates, start=1):
+            print(f"{idx}. {bean.display_name} - {bean.page_url}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     root: Path = getattr(args, "snapshot_root", snapshots.DEFAULT_ROOT)
@@ -222,13 +270,15 @@ def main(argv: list[str] | None = None) -> int:
 
     handler = logging.StreamHandler()
     handler.setFormatter(_JsonFormatter())
-    run_logger = logging.getLogger("coffee_curator.ingestion")
+    run_logger = logging.getLogger("coffee_curator")
     previous_level = run_logger.level
     previous_propagate = run_logger.propagate
     run_logger.setLevel(args.log_level)
     run_logger.propagate = False
     run_logger.addHandler(handler)
     try:
+        if args.command == "ask":
+            return _run_ask(args.query)
         if args.command == "index":
             return _run_index()
         if args.command == "transform":

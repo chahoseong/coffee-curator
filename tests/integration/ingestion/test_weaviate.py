@@ -8,7 +8,16 @@ from coffee_curator.ingestion.ports import EmbeddedDocument, IndexFailure
 
 
 def row(code: str, vector: list[float], snapshot: str = "initial") -> EmbeddedDocument:
-    return EmbeddedDocument(Document(42, code, snapshot, "Coffee " + code), vector)
+    return EmbeddedDocument(
+        Document(
+            42,
+            code,
+            snapshot,
+            f"https://unspecialty.com/product/{code}",
+            "Coffee " + code,
+        ),
+        vector,
+    )
 
 
 def test_rebuild_switches_alias_and_deletes_previous_collection(
@@ -23,9 +32,10 @@ def test_rebuild_switches_alias_and_deletes_previous_collection(
     store.replace(new_rows)
 
     current = vector_db.collections.use(storage.ALIAS)
-    assert {obj.uuid: obj.properties["snapshotId"] for obj in current.iterator()} == {
-        r.document.id: "new" for r in new_rows
-    }
+    assert {
+        obj.uuid: (obj.properties["snapshotId"], obj.properties["pageUrl"])
+        for obj in current.iterator()
+    } == {r.document.id: ("new", r.document.page_url) for r in new_rows}
     assert not vector_db.collections.exists(previous.collection)
     assert len(vector_db.collections.list_all()) == 1
 

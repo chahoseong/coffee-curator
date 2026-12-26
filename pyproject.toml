@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.scripts]
-coffee-curator = "coffee_curator.ingestion.cli:main"
+coffee-curator = "coffee_curator.cli:main"
 
 [build-system]
 requires = ["uv_build==0.13.15"]

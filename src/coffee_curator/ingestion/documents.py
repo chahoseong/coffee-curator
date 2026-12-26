@@ -11,6 +11,7 @@ class Document:
     product_no: int
     code: str
     snapshot_id: str
+    page_url: str
     text: str
 
     @property
@@ -82,5 +83,9 @@ def build(product: CoffeeProduct) -> Document:
                 lines.extend(("", label + ":", *paragraphs))
     source = product.source
     return Document(
-        source.product_no, source.code, source.snapshot_id, "\n".join(lines)
+        source.product_no,
+        source.code,
+        source.snapshot_id,
+        source.page_url,
+        "\n".join(lines),
     )

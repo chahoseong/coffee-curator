@@ -5,7 +5,8 @@ from pathlib import Path
 import httpx2
 import pytest
 
-from coffee_curator.ingestion import cli, collect
+from coffee_curator import cli
+from coffee_curator.ingestion import collect
 from coffee_curator.ingestion.adapters import snapshots
 from coffee_curator.ingestion.unspecialty.client import CatalogIssue
 from tests.fixtures.http_source import BLEND, CATALOG, SINGLE, UnspecialtyHTTP
