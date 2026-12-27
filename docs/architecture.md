@@ -409,3 +409,4 @@ Coffee Curator는 오류를 발생 원인에 따라 다음과 같이 분류한�
 | 004 | [원본 상품 데이터 저장 방식으로 로컬 스냅샷 채택](adr/004-use-local-snapshots-for-source-data.md) | Accepted |
 | 005 | [정제된 상품 데이터 저장소로 PostgreSQL 채택](adr/005-use-postgresql-for-normalized-product-data.md) | Accepted |
 | 006 | [벡터 데이터베이스로 Weaviate 채택](adr/006-use-weaviate-as-vector-database.md) | Accepted |
+| 007 | [RAG 관측 및 실험 관리 도구로 Langfuse 채택](adr/007-use-langfuse-for-rag-observability-and-experiments.md) | Accepted |
