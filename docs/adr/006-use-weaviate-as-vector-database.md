@@ -14,11 +14,11 @@ Coffee Curator는 자연어로 표현한 사용자 취향에 맞는 원두 후�
 
 ## Decision
 
-원두 검색을 위한 벡터 데이터베이스로 Weaviate를 채택한다. 로컬 Docker 컨테이너(`compose.yaml`)로 실행하며, 내장 벡터라이저를 비활성화(`DEFAULT_VECTORIZER_MODULE: none`)해 외부 임베딩 서비스가 생성한 벡터를 직접 주입한다.
+원두 검색을 위한 벡터 데이터베이스로 Weaviate를 채택한다. 로컬 Docker 컨테이너로 실행하며, 내장 벡터라이저를 비활성화해 외부 임베딩 서비스가 생성한 벡터를 직접 주입한다.
 
 초기 Naive RAG 기준선에서는 Flat 인덱스 기반의 코사인 거리 벡터 검색으로 시작하고, 추후 검색 품질 평가 결과에 따라 같은 벡터 데이터베이스 안에서 HNSW 인덱스, 한국어 토크나이저 기반 BM25 검색, 하이브리드 검색으로 단계적으로 확장한다.
 
-검색 인덱스 전체 교체 시에는 컬렉션 Alias(`CoffeeProducts`)를 사용해 새 컬렉션 구축이 완료된 뒤 Alias를 전환한다. Weaviate 연동은 [002. 검색 엔진과 모델 연동에 헥사고날 아키텍처 부분 적용](002-apply-hexagonal-architecture-to-search-and-models.md)에 따라 `SearchIndex`와 `BeanRetriever` 포트 뒤의 어댑터로 격리한다.
+검색 인덱스 전체 교체 시에는 컬렉션 Alias를 사용해 새 컬렉션 구축이 완료된 뒤 Alias를 전환한다. Weaviate 연동은 [002. 검색 엔진과 모델 연동에 헥사고날 아키텍처 부분 적용](002-apply-hexagonal-architecture-to-search-and-models.md)에 따라 검색 인덱스 관리와 원두 검색 포트 뒤의 어댑터로 격리한다.
 
 ## Consequences
 
