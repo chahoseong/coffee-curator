@@ -103,7 +103,7 @@ Langfuse로 질문별 검색 결과와 생성 답변을 추적하고 실험 결�
 
 ### 아키텍처 구조
 
-로컬 배포와 운영을 단순화하기 위해 모듈형 모놀리스를 채택한다. 하나의 Python 코드베이스에서 데이터 구축, 추천, 평가를 별도 모듈로 나눈다. 검색 엔진이나 모델을 교체해 실험할 수 있도록 해당 연동에 헥사고날 아키텍처의 포트와 어댑터를 적용한다.
+로컬 배포와 운영을 단순화하기 위해 모듈러 모놀리스를 채택한다. 하나의 Python 코드베이스에서 데이터 구축, 추천, 평가를 별도 모듈로 나눈다. 검색 엔진이나 모델을 교체해 실험할 수 있도록 해당 연동에 헥사고날 아키텍처의 포트와 어댑터를 적용한다.
 
 ## 5. Building Block View
 
@@ -396,3 +396,16 @@ Coffee Curator는 오류를 발생 원인에 따라 다음과 같이 분류한�
 테스트 목적에 맞는 고정된 픽스처(Test Fixture)를 사용하고 소스 코드와 함께 버전 관리한다. 각 테스트는 필요한 초기 상태를 독립적으로 구성하며, 다른 테스트의 실행 결과나 실행 순서에 영향을 받지 않도록 한다.
 
 기능적 정확성을 검증하는 테스트 데이터와 RAG 품질을 측정하는 평가 데이터셋은 목적에 따라 구분하여 관리한다.
+
+## 9. Architecture Decisions
+
+주요 아키텍처 결정의 맥락, 결정 내용과 결과는 [adr](adr/) 디렉터리의 ADR(Architecture Decision Record)로 관리한다.
+
+| 번호 | 결정 | 상태 |
+| --- | --- | --- |
+| 001 | [모듈러 모놀리스 아키텍처 채택](adr/001-adopt-modular-monolith.md) | Accepted |
+| 002 | [검색 엔진과 모델 연동에 헥사고날 아키텍처 부분 적용](adr/002-apply-hexagonal-architecture-to-search-and-models.md) | Accepted |
+| 003 | [원두 데이터 출처로 언스페셜티 공개 API 채택](adr/003-use-unspecialty-public-api-as-data-source.md) | Accepted |
+| 004 | [원본 상품 데이터 저장 방식으로 로컬 스냅샷 채택](adr/004-use-local-snapshots-for-source-data.md) | Accepted |
+| 005 | [정제된 상품 데이터 저장소로 PostgreSQL 채택](adr/005-use-postgresql-for-normalized-product-data.md) | Accepted |
+| 006 | [벡터 데이터베이스로 Weaviate 채택](adr/006-use-weaviate-as-vector-database.md) | Accepted |
