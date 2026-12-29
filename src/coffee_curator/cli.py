@@ -160,6 +160,53 @@ def _parser() -> argparse.ArgumentParser:
         "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
     )
 
+    eval_answers_parser = commands.add_parser(
+        "evaluate-answers",
+        help="Evaluate answer faithfulness (Ragas) on an existing Langfuse experiment.",
+    )
+    eval_answers_parser.add_argument(
+        "--experiment-id",
+        required=True,
+        help="Langfuse Experiment ID to evaluate (reuses existing traces and answers).",
+    )
+    eval_answers_parser.add_argument(
+        "--judge-model",
+        default=None,
+        help="Judge LLM model ID on Open AI Service Hub (default: HUB_JUDGE_MODEL or solar-open-100b).",
+    )
+    eval_answers_parser.add_argument(
+        "--reasoning-effort",
+        choices=("low", "medium", "high", "none"),
+        default="low",
+        help="Reasoning effort passed to the judge model (default: low).",
+    )
+    eval_answers_parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=8192,
+        help="Maximum completion tokens per judge LLM call (default: 8192).",
+    )
+    eval_answers_parser.add_argument(
+        "--request-delay",
+        type=float,
+        default=0.5,
+        help="Minimum delay in seconds between consecutive judge LLM calls (default: 0.5).",
+    )
+    eval_answers_parser.add_argument(
+        "--eval-label",
+        default=None,
+        help="Optional score suffix label (default: unique eval_run_id to keep re-evaluations isolated).",
+    )
+    eval_answers_parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional limit on experiment items to evaluate.",
+    )
+    eval_answers_parser.add_argument(
+        "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
+    )
+
     for cmd in (collect_parser, inspect_parser, transform_parser):
         cmd.add_argument(
             "--snapshot-root",
@@ -549,6 +596,160 @@ def _run_evaluate(args: argparse.Namespace) -> int:
     )
 
 
+def _run_evaluate_answers(args: argparse.Namespace) -> int:
+    from .evaluation.adapters.langfuse import connect_langfuse, safe_shutdown
+    from .evaluation.adapters.openai_service_hub import RagasFaithfulnessJudge
+    from .evaluation.faithfulness import evaluate_experiment_answers
+    from .evaluation.models import EvaluationError, FaithfulnessItemOutcome
+
+    logger = logging.getLogger("coffee_curator.evaluation")
+
+    def _print_progress(
+        done: int, total: int, outcome: FaithfulnessItemOutcome
+    ) -> None:
+        recorded_suffix = "" if outcome.score_recorded else " [RECORD_FAILED]"
+        retry_suffix = (
+            f", retried=yes (attempt {outcome.final_attempt}/{len(outcome.attempts)})"
+            if outcome.retried
+            else ""
+        )
+        if outcome.status == "scored":
+            print(
+                f"[{done}/{total}] {outcome.question_id}: scored "
+                f"(extracted={len(outcome.statements)}, verdicts={len(outcome.verdicts)}, "
+                f"calls={outcome.llm_calls}{retry_suffix}){recorded_suffix}",
+                flush=True,
+            )
+        else:
+            print(
+                f"[{done}/{total}] {outcome.question_id}: {outcome.status} "
+                f"(stage={outcome.error_stage}, reason={outcome.error_reason}, "
+                f"extracted={len(outcome.statements)}, verdicts={len(outcome.verdicts)}, "
+                f"calls={outcome.llm_calls}{retry_suffix}){recorded_suffix}",
+                flush=True,
+            )
+
+    with bind_run_id(uuid4().hex):
+        try:
+            with RagasFaithfulnessJudge.from_environment(
+                model=args.judge_model,
+                reasoning_effort=args.reasoning_effort,
+                max_tokens=args.max_tokens,
+                request_delay_seconds=args.request_delay,
+            ) as judge:
+                client, _ = connect_langfuse()
+                try:
+                    summary = evaluate_experiment_answers(
+                        args.experiment_id,
+                        client=client,
+                        judge=judge,
+                        eval_label=args.eval_label,
+                        limit=args.limit,
+                        on_progress=_print_progress,
+                    )
+                finally:
+                    safe_shutdown(client)
+        except EvaluationError as error:
+            logger.error(
+                "evaluate_answers_aborted",
+                extra={
+                    "context": {
+                        "stage": error.stage,
+                        "kind": error.kind,
+                        "reason": error.reason,
+                        "detail": error.detail,
+                        "status": error.status,
+                    }
+                },
+            )
+            suffix = f" ({error.detail})" if error.detail else ""
+            print(
+                f"Evaluate answers failed at {error.stage}: {error.reason}{suffix}",
+                file=sys.stderr,
+            )
+            return 2 if error.kind == "input" else 1
+
+    print()
+    print(f"Eval Run ID: {summary.eval_run_id}")
+    print(f"Evaluated At: {summary.evaluated_at}")
+    print(f"Experiment: {summary.experiment_name} ({summary.experiment_id})")
+    max_tokens_part = (
+        f", max_tokens={summary.max_tokens}" if summary.max_tokens is not None else ""
+    )
+    print(
+        f"Config: judge={summary.judge_model}, "
+        f"reasoning_effort={summary.reasoning_effort}{max_tokens_part}, "
+        f"ragas={summary.ragas_version}, "
+        f"item_score={summary.item_score_name}, "
+        f"run_score={summary.run_score_name}"
+    )
+    print(
+        f"Items: target={summary.target_count}, "
+        f"initial_valid={summary.initial_valid_count}, "
+        f"initial_failed={summary.initial_failed_count}, "
+        f"retry_eligible={summary.retry_eligible_count}, "
+        f"retried={summary.retried_count}, "
+        f"retry_succeeded={summary.retry_succeeded_count}, "
+        f"retry_failed={summary.retry_failed_count}"
+    )
+    print(
+        f"Final: valid={summary.valid_count}, failed={summary.failed_count}, "
+        f"unscoreable={summary.unscoreable_count}, "
+        f"missing_input={summary.missing_input_count}, "
+        f"item_record_errors={summary.item_record_error_count}, "
+        f"record_errors={summary.record_error_count}"
+    )
+    print(
+        f"Calls: {summary.total_llm_calls} LLM calls in {summary.duration_seconds:.1f}s"
+    )
+    print(
+        f"Faithfulness (Macro): {_format_score(summary.faithfulness_macro)} "
+        f"(valid={summary.valid_count}/{summary.target_count})"
+    )
+    if summary.run_score_published:
+        print(f"Aggregate Published: yes ({summary.run_score_name})")
+    else:
+        print(f"Aggregate Published: no ({summary.run_score_withheld_reason})")
+    if summary.experiment_url:
+        print(f"Langfuse URL: {summary.experiment_url}")
+
+    problems = [
+        o for o in summary.outcomes if o.status != "scored" or not o.score_recorded
+    ]
+    if problems:
+        print("Issues:", file=sys.stderr)
+        for item in problems:
+            parts = [
+                f"status={item.status}",
+                f"stage={item.error_stage}",
+                f"reason={item.error_reason}",
+                f"extracted={len(item.statements)}",
+                f"verdicts={len(item.verdicts)}",
+            ]
+            if item.missing_statements or item.unexpected_statements:
+                parts.append(f"missing={len(item.missing_statements)}")
+                parts.append(f"unexpected={len(item.unexpected_statements)}")
+            if item.error_status is not None:
+                parts.append(f"http_status={item.error_status}")
+            parts.append(f"recorded={item.score_recorded}")
+            if not item.score_recorded and item.record_error_reason:
+                parts.append(
+                    f"record_error={item.record_error_stage}:{item.record_error_reason}"
+                )
+            parts.append(f"trace_id={item.trace_id}")
+            print(f"  {item.question_id}: {' '.join(parts)}", file=sys.stderr)
+    return (
+        0
+        if (
+            summary.failed_count == 0
+            and summary.unscoreable_count == 0
+            and summary.missing_input_count == 0
+            and summary.record_error_count == 0
+        )
+        else 1
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     root: Path = getattr(args, "snapshot_root", snapshots.DEFAULT_ROOT)
@@ -568,6 +769,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_dataset_sync(args.path)
         if args.command == "evaluate":
             return _run_evaluate(args)
+        if args.command == "evaluate-answers":
+            return _run_evaluate_answers(args)
         if args.command == "ask":
             return _run_ask(args.query)
         if args.command == "index":
