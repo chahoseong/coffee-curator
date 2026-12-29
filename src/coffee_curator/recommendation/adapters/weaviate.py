@@ -42,6 +42,26 @@ class WeaviateRetriever:
                 "connect_weaviate", type(error).__name__
             ) from error
 
+    def indexed_snapshot_ids(self) -> set[str]:
+        with self._connect() as client:
+            try:
+                if client.alias.get(alias_name=ALIAS) is None:
+                    raise RecommendationError("retrieve", "index_not_found")
+                collection = client.collections.use(ALIAS)
+                snapshots: set[str] = set()
+                for obj in collection.iterator(return_properties=["snapshotId"]):
+                    snapshot_id = obj.properties.get("snapshotId")
+                    if not isinstance(snapshot_id, str) or not snapshot_id:
+                        raise RecommendationError(
+                            "retrieve", "invalid_indexed_document", kind="data"
+                        )
+                    snapshots.add(snapshot_id)
+                return snapshots
+            except RecommendationError:
+                raise
+            except Exception as error:
+                raise RecommendationError("retrieve", type(error).__name__) from error
+
     def search(self, vector: list[float], *, limit: int) -> list[RetrievedBean]:
         with self._connect() as client:
             try:

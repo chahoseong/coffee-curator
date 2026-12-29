@@ -68,6 +68,14 @@ def test_retriever_fails_clearly_when_index_does_not_exist(
     assert caught.value.reason == "index_not_found"
 
 
+def test_retriever_reports_indexed_snapshot_ids(
+    vector_db: WeaviateClient,
+) -> None:
+    WeaviateIndex.from_environment().replace([_doc(1, [1.0, 0.0]), _doc(2, [0.9, 0.1])])
+
+    assert WeaviateRetriever.from_environment().indexed_snapshot_ids() == {"snap-1"}
+
+
 def test_cli_ask_outputs_only_generated_answer_and_hides_info_logs_by_default(
     vector_db: WeaviateClient,
     monkeypatch: pytest.MonkeyPatch,

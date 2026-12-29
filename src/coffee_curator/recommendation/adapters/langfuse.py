@@ -67,6 +67,11 @@ def _git_commit() -> str:
         return "unknown"
 
 
+def git_commit() -> str:
+    """Return the current short Git commit hash, or 'unknown' if unavailable."""
+    return _git_commit()
+
+
 def _warn(event: str, **context: object) -> None:
     logger.warning(event, extra={"context": context})
 

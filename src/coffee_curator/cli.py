@@ -92,6 +92,74 @@ def _parser() -> argparse.ArgumentParser:
         "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
     )
 
+    dataset_parser = commands.add_parser(
+        "dataset", help="Manage evaluation datasets in Langfuse."
+    )
+    dataset_commands = dataset_parser.add_subparsers(
+        dest="dataset_command", required=True
+    )
+    sync_parser = dataset_commands.add_parser(
+        "sync",
+        help="Register or update a local JSON evaluation dataset in Langfuse.",
+    )
+    sync_parser.add_argument(
+        "path",
+        nargs="?",
+        type=Path,
+        default=Path("evals/datasets/coffee-recommendation-v1.json"),
+        help="Evaluation dataset JSON file path.",
+    )
+    sync_parser.add_argument(
+        "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
+    )
+
+    eval_parser = commands.add_parser(
+        "evaluate",
+        help="Run a retrieval evaluation experiment against the indexed beans.",
+    )
+    eval_parser.add_argument(
+        "--dataset",
+        type=Path,
+        default=Path("evals/datasets/coffee-recommendation-v1.json"),
+        help="Evaluation dataset JSON file path.",
+    )
+    eval_parser.add_argument(
+        "--name",
+        default="naive-rag-retrieval",
+        help="Experiment name shown in Langfuse.",
+    )
+    eval_parser.add_argument(
+        "--run-name",
+        default=None,
+        help="Optional exact experiment run name in Langfuse.",
+    )
+    eval_parser.add_argument(
+        "--description",
+        default=None,
+        help="Optional description for the experiment run.",
+    )
+    eval_parser.add_argument(
+        "--top-k",
+        type=int,
+        default=recommendation_service.DEFAULT_TOP_K,
+        help="Number of top candidates to retrieve per query (default: 5).",
+    )
+    eval_parser.add_argument(
+        "--max-concurrency",
+        type=int,
+        default=1,
+        help="Maximum concurrent question evaluations (default: 1).",
+    )
+    eval_parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional limit on active items to evaluate.",
+    )
+    eval_parser.add_argument(
+        "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
+    )
+
     for cmd in (collect_parser, inspect_parser, transform_parser):
         cmd.add_argument(
             "--snapshot-root",
@@ -279,6 +347,208 @@ def _run_ask(query: str) -> int:
     return 0
 
 
+def _format_score(value: float | None) -> str:
+    return "N/A" if value is None else f"{value:.4f}"
+
+
+def _run_dataset_sync(path: Path) -> int:
+    from .evaluation.adapters.langfuse import (
+        connect_langfuse,
+        safe_shutdown,
+        sync_dataset,
+    )
+    from .evaluation.dataset import load_dataset
+    from .evaluation.models import EvaluationError
+
+    logger = logging.getLogger("coffee_curator.evaluation")
+    with bind_run_id(uuid4().hex):
+        try:
+            dataset = load_dataset(path)
+            client, _ = connect_langfuse()
+            try:
+                summary = sync_dataset(client, dataset)
+            finally:
+                safe_shutdown(client)
+        except EvaluationError as error:
+            logger.error(
+                "dataset_sync_failed",
+                extra={
+                    "context": {
+                        "stage": error.stage,
+                        "kind": error.kind,
+                        "reason": error.reason,
+                        "detail": error.detail,
+                    }
+                },
+            )
+            detail = f" ({error.detail})" if error.detail else ""
+            print(
+                f"Dataset sync failed at {error.stage}: {error.reason}{detail}",
+                file=sys.stderr,
+            )
+            return 2 if error.kind == "input" else 1
+
+    print(f"Dataset: {summary.dataset_name} (version: {summary.dataset_version})")
+    print(f"Snapshot ID: {summary.snapshot_id}")
+    print(f"SHA-256: {summary.content_sha256[:12]}")
+    print(
+        f"Items: {summary.total_items} total "
+        f"({summary.active_items} active, {summary.deferred_items} deferred)"
+    )
+    print(f"Active reference links: {summary.active_reference_count}")
+    return 0
+
+
+def _run_evaluate(args: argparse.Namespace) -> int:
+    from .evaluation.adapters.langfuse import connect_langfuse, safe_shutdown
+    from .evaluation.dataset import load_dataset, validate_snapshot_match
+    from .evaluation.models import EvaluationError, ItemOutcome
+    from .evaluation.runner import run_evaluation
+
+    logger = logging.getLogger("coffee_curator.evaluation")
+
+    def _print_progress(done: int, total: int, outcome: ItemOutcome) -> None:
+        if outcome.status == "ok":
+            print(
+                f"[{done}/{total}] {outcome.question_id}: ok "
+                f"(retrieved={len(outcome.retrieved_product_ids)})",
+                flush=True,
+            )
+        elif outcome.status == "generation_failed":
+            print(
+                f"[{done}/{total}] {outcome.question_id}: generation_failed "
+                f"(reason={outcome.error_reason}, retrieved={len(outcome.retrieved_product_ids)})",
+                flush=True,
+            )
+        else:
+            print(
+                f"[{done}/{total}] {outcome.question_id}: failed "
+                f"(stage={outcome.error_stage}, reason={outcome.error_reason})",
+                flush=True,
+            )
+
+    with bind_run_id(uuid4().hex):
+        try:
+            dataset = load_dataset(args.dataset)
+            retriever = WeaviateRetriever.from_environment()
+            indexed_snapshots = retriever.indexed_snapshot_ids()
+            validate_snapshot_match(dataset, indexed_snapshots)
+
+            with RecommendationHub.from_environment() as hub:
+                client, app_version = connect_langfuse()
+                try:
+                    summary = run_evaluation(
+                        dataset,
+                        client=client,
+                        embedder=hub,
+                        retriever=retriever,
+                        generator=hub,
+                        indexed_snapshots=indexed_snapshots,
+                        embedding_model=hub.embedding_model,
+                        chat_model=hub.chat_model,
+                        version=app_version,
+                        experiment_name=args.name,
+                        run_name=args.run_name,
+                        description=args.description,
+                        top_k=args.top_k,
+                        max_concurrency=args.max_concurrency,
+                        limit=args.limit,
+                        on_progress=_print_progress,
+                    )
+                finally:
+                    safe_shutdown(client)
+        except (EvaluationError, RecommendationError) as error:
+            detail = getattr(error, "detail", None)
+            logger.error(
+                "evaluation_aborted",
+                extra={
+                    "context": {
+                        "stage": error.stage,
+                        "kind": error.kind,
+                        "reason": error.reason,
+                        "detail": detail,
+                    }
+                },
+            )
+            suffix = f" ({detail})" if detail else ""
+            print(
+                f"Evaluate failed at {error.stage}: {error.reason}{suffix}",
+                file=sys.stderr,
+            )
+            return 2 if error.kind == "input" else 1
+
+    agg = summary.aggregates
+    print()
+    print(f"Experiment: {summary.experiment_name} ({summary.run_name})")
+    if summary.experiment_id:
+        print(f"Experiment ID: {summary.experiment_id}")
+    print(
+        f"Dataset: {summary.dataset_name} "
+        f"(version: {summary.dataset_version}, snapshot: {summary.snapshot_id})"
+    )
+    print(
+        f"Config: top_k={summary.top_k}, embed={summary.embedding_model}, "
+        f"chat={summary.chat_model}, commit={summary.git_commit}, "
+        f"ragas={summary.ragas_version}"
+    )
+    print(
+        f"Items: target={summary.target_count}, ok={summary.succeeded_count}, "
+        f"generation_failed={summary.generation_failed_count}, "
+        f"retrieval_failed={summary.retrieval_failed_count}, "
+        f"deferred={summary.deferred_count}"
+    )
+    print("Scores:")
+    k = summary.top_k
+    score_rows = (
+        (
+            f"Retrieval Success Rate@{k}:",
+            agg.retrieval_success_rate,
+            agg.success_valid_count,
+        ),
+        (f"Precision@{k} (Macro):", agg.precision_macro, agg.precision_valid_count),
+        (f"Recall@{k} (Macro):", agg.recall_macro, agg.recall_valid_count),
+    )
+    label_width = max(len(label) for label, _, _ in score_rows)
+    for label, score, valid in score_rows:
+        print(
+            f"  {label:<{label_width}} {_format_score(score)} "
+            f"(valid={valid}/{summary.target_count})"
+        )
+    if summary.experiment_url:
+        print(f"Langfuse URL: {summary.experiment_url}")
+
+    failures = [
+        o
+        for o in summary.outcomes
+        if o.status != "ok" or (o.scores is not None and bool(o.scores.metric_errors))
+    ]
+    if failures:
+        print("Failures:", file=sys.stderr)
+        for item in failures:
+            if item.status != "ok":
+                print(
+                    f"  {item.question_id}: status={item.status} "
+                    f"stage={item.error_stage} kind={item.error_kind} "
+                    f"reason={item.error_reason} trace_id={item.trace_id}",
+                    file=sys.stderr,
+                )
+            if item.scores and item.scores.metric_errors:
+                print(
+                    f"  {item.question_id}: metric_errors={item.scores.metric_errors} "
+                    f"trace_id={item.trace_id}",
+                    file=sys.stderr,
+                )
+    return (
+        0
+        if (
+            summary.retrieval_failed_count == 0
+            and summary.generation_failed_count == 0
+            and summary.metric_error_count == 0
+        )
+        else 1
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     root: Path = getattr(args, "snapshot_root", snapshots.DEFAULT_ROOT)
@@ -294,6 +564,10 @@ def main(argv: list[str] | None = None) -> int:
     run_logger.propagate = False
     run_logger.addHandler(handler)
     try:
+        if args.command == "dataset":
+            return _run_dataset_sync(args.path)
+        if args.command == "evaluate":
+            return _run_evaluate(args)
         if args.command == "ask":
             return _run_ask(args.query)
         if args.command == "index":

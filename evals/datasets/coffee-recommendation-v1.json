@@ -1,0 +1,1429 @@
+{
+  "name": "coffee-recommendation",
+  "version": "v1",
+  "snapshot_id": "20261224T081323Z-6d8c92a8d1ff4636a0c05e92df0545ad",
+  "items": [
+    {
+      "id": "Q001",
+      "input": {
+        "query": "집에서 아이스 아메리카노로 마실 건데, 신맛 거의 없고 초콜릿이랑 견과류 맛 나는 고소한 커피 있을까요?"
+      },
+      "expected_output": {
+        "reference_context_ids": []
+      },
+      "metadata": {
+        "question_types": [
+          "combined",
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "everyday_language",
+          "negation"
+        ],
+        "source_product_ids": [
+          "1148:no14"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "beginner",
+        "evaluation_status": "deferred",
+        "deferral_reason": "현재 상품 자료로는 아이스 아메리카노에 적합한지 확인할 수 없습니다."
+      },
+      "evidence": []
+    },
+    {
+      "id": "Q002",
+      "input": {
+        "query": "라이트 로스팅은 보통 가벼운 느낌이던데 과일향이 진하면서 바디감도 좋은 원두 있을까요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1148:no3",
+          "1148:no31",
+          "1148:no4",
+          "1245:no17",
+          "1245:no19"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "combined",
+          "taste_preference",
+          "roast_level"
+        ],
+        "expression_tags": [
+          "mixed"
+        ],
+        "source_product_ids": [
+          "1148:no3"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1148:no3",
+          "reason": "라이트 로스팅에 바디감이 4/5로 높고 구아바와 라즈베리의 과즙감이 선명합니다.",
+          "excerpts": [
+            "로스팅 단계: Light",
+            "바디감: 4/5",
+            "라벤더의 매혹적인 꽃향기와 핑크 구아바, 라즈베리의 선명한 과즙감, 수마크(Sumac)의 이국적인 산미와 브라운 슈거의 깊은 달콤함"
+          ]
+        },
+        {
+          "product_id": "1148:no31",
+          "reason": "바디감은 3/5이며, 로스터가 파인애플 향이 또렷하고 질감이 풍부하다고 평가했습니다.",
+          "excerpts": [
+            "로스팅 단계: Light",
+            "바디감: 3/5",
+            "파카마라의 풍부한 질감과 단맛 속에서도 선명한 과일의 인상이 돋보였고, 파인애플 주스를 연상시키는 주시함이 특히 매력적이었습니다."
+          ]
+        },
+        {
+          "product_id": "1148:no4",
+          "reason": "바디감은 3/5이고 짙은 포도와 블랙커런트의 과즙감이 입안을 채운다는 설명이 있습니다.",
+          "excerpts": [
+            "로스팅 단계: Light",
+            "바디감: 3/5",
+            "포도와 블랙커런트의 짙은 과즙감, 무화과의 농밀함과 잘 익은 석류가 선사하는 풍성한 과일의 향연",
+            "보라색이 떠오르는 복합적인 노트들이 주시하게 입안을 채우며"
+          ]
+        },
+        {
+          "product_id": "1245:no17",
+          "reason": "수치상 바디감은 2/5로 낮지만 로스터는 잘 익은 과일 향과 시럽처럼 묵직한 질감을 강조합니다.",
+          "excerpts": [
+            "로스팅 단계: Light",
+            "바디감: 2/5",
+            "잘 익은 과일의 풍미와 시럽처럼 묵직하고 포근한 질감이 돋보이는 트라이업 커피가 소개하는 에티오피아 커피",
+            "화사한 과일 노트와 깔끔하게 떨어지는 피니시의 조화"
+          ]
+        },
+        {
+          "product_id": "1245:no19",
+          "reason": "바디감 표기는 2/5입니다. 선정 이유에서 묵직한 바디와 풍부한 과즙감, 여러 과일 향을 함께 강조합니다.",
+          "excerpts": [
+            "로스팅 단계: Light",
+            "바디감: 2/5",
+            "내추럴 헤비 공정으로 깊은 단맛과 묵직한 바디, 생동감 있는 주시함을 끌어낸 케냐 니에리 문가리아 커피",
+            "묵직한 바디와 주시한 질감에 단맛과 다채로운 과일 향미가 매끄럽게 이어져"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q003",
+      "input": {
+        "query": "예전에 시음한 커피에서 요거트 노트가 뚜렷했던 게 기억에 남아요. 그런 원두 또 있을까요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1148:no55",
+          "1148:no48",
+          "1148:no37",
+          "1148:no16"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "mixed"
+        ],
+        "source_product_ids": [
+          "1148:no55"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "advanced"
+      },
+      "evidence": [
+        {
+          "product_id": "1148:no55",
+          "reason": "핑크 구아바와 망고의 열대과일 풍미에 자두 요거트의 여운이 이어집니다.",
+          "excerpts": [
+            "핑크 구아바, 망고, 사과, 자두 요거트",
+            "핑크 구아바와 애플망고의 풍성한 과즙, 자두 요거트의 산뜻한 여운"
+          ]
+        },
+        {
+          "product_id": "1148:no48",
+          "reason": "잘 익은 망고의 달콤함과 요거트의 산뜻한 산미가 함께 명시되어 있습니다.",
+          "excerpts": [
+            "망고, 레몬티, 요거트",
+            "요거트의 산뜻한 산미와 레몬티의 향긋함, 잘 익은 망고의 달콤함"
+          ]
+        },
+        {
+          "product_id": "1148:no37",
+          "reason": "리치 요거트 노트가 있고 식을수록 열대과일의 단맛이 풍부해진다고 설명되어 있습니다.",
+          "excerpts": [
+            "자스민, 넥타린, 리치 요거트, 사과주스",
+            "식을수록 풍부해지는 열대과일의 단맛"
+          ]
+        },
+        {
+          "product_id": "1148:no16",
+          "reason": "컵 노트에 요거트가 명시된 블렌드입니다.",
+          "excerpts": [
+            "컵 노트: 베리 스윗, 딸기 초콜릿, 히비스커스 티, 요거트, 자두 사탕"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q004",
+      "input": {
+        "query": "허브티 같은 향이 나는 커피를 좋아합니다. 바디는 가볍고 마시고 나서 깔끔한 원두 없을까요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no18",
+          "1245:no2",
+          "1245:no9"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "mixed"
+        ],
+        "source_product_ids": [
+          "1245:no18"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "advanced"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no18",
+          "reason": "레몬그라스와 민트 향이 나며 차처럼 깔끔하게 마무리되는 가벼운 커피입니다.",
+          "excerpts": [
+            "바디감: 2/5",
+            "컵 노트: 레몬그라스, 민트, 청사과, 라임, 스파이스 블랙 티",
+            "모스토 무산소 워시드 특유의 시트러스 뉘앙스와 차 같은 깔끔한 여운이 조화를 이루어 기분 좋게 리프레시되는 아히 버번 커피"
+          ]
+        },
+        {
+          "product_id": "1245:no2",
+          "reason": "유칼립투스와 레몬그라스 향에 입안을 시원하게 하는 박하 느낌이 남습니다.",
+          "excerpts": [
+            "바디감: 2/5",
+            "컵 노트: 유칼립투스, 레몬그라스, 패션프루트, 용과, 박하사탕",
+            "입안이 화해지는 민트 캔디 같은 여운이 남습니다"
+          ]
+        },
+        {
+          "product_id": "1245:no9",
+          "reason": "캐모마일과 아카시아의 꽃향기가 나고 레몬 아이스티 같은 청량한 느낌이 이어집니다.",
+          "excerpts": [
+            "바디감: 2/5",
+            "컵 노트: 아카시아, 캐모마일, 오렌지, 복숭아, 레몬 아이스티",
+            "플로럴한 첫인상과 복숭아·오렌지의 달콤함 뒤로 레몬 아이스티 같은 청량함이 이어져"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q005",
+      "input": {
+        "query": "갓 구운 시나몬 롤에서 나는 달큰한 향을 좋아하는데 커피에서도 그런 향이 나는 게 있을까요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no42"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "everyday_language"
+        ],
+        "source_product_ids": [
+          "1245:no42"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no42",
+          "reason": "시나몬 슈가와 바닐라, 캐러멜의 조합이 시나몬 롤에서 기대하는 달큰한 향을 연상시킵니다.",
+          "excerpts": [
+            "컵 노트: 시나몬 슈가, 바닐라, 캐러멜, 스파이스 샌달우드"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q006",
+      "input": {
+        "query": "평소에 레드와인을 좋아해요. 커피 중에도 그런 느낌 나는 게 있나요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no27",
+          "1245:no32",
+          "1245:no40",
+          "1245:no44",
+          "1245:no12",
+          "1245:no25"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "everyday_language"
+        ],
+        "source_product_ids": [
+          "1245:no27"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no27",
+          "reason": "적포도의 과일 풍미와 레드 와인 뉘앙스가 함께 명시되어 있습니다.",
+          "excerpts": [
+            "적포도, 크랜베리, 체리, 장미, 레드 와인",
+            "적포도와 체리의 과일 풍미와 함께 레드 와인 뉘앙스"
+          ]
+        },
+        {
+          "product_id": "1245:no32",
+          "reason": "포도 주스 노트와 레드 와인의 여운이 표현된다고 설명되어 있습니다.",
+          "excerpts": [
+            "포도 주스, 적사과, 레드 와인, 삼나무",
+            "포도 주스와 레드 와인의 여운이 표현되는 커피"
+          ]
+        },
+        {
+          "product_id": "1245:no40",
+          "reason": "컵 노트에 레드 와인과 포도가 모두 있고 와이니한 깊이가 있다고 소개됩니다.",
+          "excerpts": [
+            "크랜베리, 자두, 레드 와인, 포도, 스파클링",
+            "붉은 베리의 주시한 단맛과 와이니한 깊이"
+          ]
+        },
+        {
+          "product_id": "1245:no44",
+          "reason": "포도 노트가 있고 레드 와인 같은 내추럴이라고 소개됩니다.",
+          "excerpts": [
+            "크랜베리, 포도, 체리, 바닐라",
+            "크랜베리와 포도, 체리의 새콤달콤한 뉘앙스와 레드 와인 같은"
+          ]
+        },
+        {
+          "product_id": "1245:no12",
+          "reason": "라즈베리와 자두, 포도가 어우러진 와인 같은 풍미가 있어 과일 향이 풍부한 레드와인을 떠올릴 수 있습니다.",
+          "excerpts": [
+            "라즈베리·자두·포도의 와이니한 뉘앙스와 초콜릿의 깊은 단맛이 균형 있게 조화를 이뤄"
+          ]
+        },
+        {
+          "product_id": "1245:no25",
+          "reason": "잘 익은 딸기와 체리의 진한 풍미에 와인을 닮은 여운이 남아 붉은 과일 향의 레드와인을 연상시킵니다.",
+          "excerpts": [
+            "잘 익은 딸기와 체리의 진한 과일 풍미, 부드러운 초콜릿 단맛과 와인의 깊은 여운",
+            "컵 노트: 블랙 사파이어, 체리, 딸기, 와이니, 초콜릿"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q007",
+      "input": {
+        "query": "복숭아 향 나고 차처럼 가볍게 마실 수 있는 원두 찾아요"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no20",
+          "1245:no7",
+          "1245:no9",
+          "1245:no18"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "everyday_language"
+        ],
+        "source_product_ids": [
+          "1245:no20"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no20",
+          "reason": "천도복숭아와 복숭아 우롱티의 은은한 향이 깨끗한 여운으로 이어집니다.",
+          "excerpts": [
+            "아카시아, 천도복숭아, 금귤, 복숭아 우롱티",
+            "복숭아 우롱티의 은은한 향과 섬세하고 깨끗한 여운"
+          ]
+        },
+        {
+          "product_id": "1245:no7",
+          "reason": "홍차처럼 맑은 질감에 천도복숭아의 단맛과 실론티 노트가 있습니다.",
+          "excerpts": [
+            "아카시아, 오렌지, 천도복숭아, 실론티, 사탕수수",
+            "홍차처럼 맑은 질감",
+            "천도복숭아의 주시한 단맛"
+          ]
+        },
+        {
+          "product_id": "1245:no9",
+          "reason": "복숭아의 달콤함 뒤로 레몬 아이스티 같은 청량함이 이어지는 맑은 커피로 설명됩니다.",
+          "excerpts": [
+            "아카시아, 캐모마일, 오렌지, 복숭아, 레몬 아이스티",
+            "복숭아·오렌지의 달콤함 뒤로 레몬 아이스티 같은 청량함이 이어져",
+            "맑고 화사한 매력"
+          ]
+        },
+        {
+          "product_id": "1245:no18",
+          "reason": "차처럼 깔끔하게 남는 여운과 복숭아의 달콤함이 소개 문구와 선정 이유에 각각 명시되어 있습니다.",
+          "excerpts": [
+            "차 같은 깔끔한 여운",
+            "이국적인 꽃향기와 복숭아의 달콤함"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q008",
+      "input": {
+        "query": "상큼하고 마시고 나면 입안이 개운한 커피 추천해주세요."
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no2",
+          "1245:no18",
+          "1245:no9",
+          "1245:no26",
+          "1245:no14",
+          "1245:no17",
+          "1245:no20",
+          "1245:no4",
+          "1148:no55"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "everyday_language"
+        ],
+        "source_product_ids": [
+          "1245:no2"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "beginner"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no2",
+          "reason": "새콤달콤한 열대과일 맛을 지나 시원한 박하사탕 느낌이 남습니다.",
+          "excerpts": [
+            "캔디케인의 줄무늬처럼 감겨, 새콤달콤한 열대과일과 박하사탕 향미를 함께 즐길 수 있는 커피입니다",
+            "입안이 화해지는 민트 캔디 같은 여운이 남습니다"
+          ]
+        },
+        {
+          "product_id": "1245:no18",
+          "reason": "시트러스 계열의 상큼함에 민트 향과 차처럼 깔끔한 끝맛이 어우러집니다.",
+          "excerpts": [
+            "컵 노트: 레몬그라스, 민트, 청사과, 라임, 스파이스 블랙 티",
+            "모스토 무산소 워시드 특유의 시트러스 뉘앙스와 차 같은 깔끔한 여운이 조화를 이루어 기분 좋게 리프레시되는 아히 버번 커피"
+          ]
+        },
+        {
+          "product_id": "1245:no9",
+          "reason": "오렌지와 복숭아의 과일 맛 뒤로 레몬 아이스티처럼 청량하게 마무리됩니다.",
+          "excerpts": [
+            "산미: 4/5",
+            "플로럴한 첫인상과 복숭아·오렌지의 달콤함 뒤로 레몬 아이스티 같은 청량함이 이어져"
+          ]
+        },
+        {
+          "product_id": "1245:no26",
+          "reason": "산미가 4/5이고 식을수록 리치의 상쾌한 여운이 살아납니다.",
+          "excerpts": [
+            "산미: 4/5",
+            "라벤더 향과 블루베리·복숭아·자두의 풍부한 과일 단맛, 온도가 내려갈수록 상쾌한 리치 여운이 살아나 다채롭게 즐길 수 있는 웨스트 구지 커피"
+          ]
+        },
+        {
+          "product_id": "1245:no14",
+          "reason": "시트러스의 산뜻한 산미와 깔끔한 마무리를 함께 강조한 커피입니다.",
+          "excerpts": [
+            "케냐 커피 특유의 밝고 탄탄한 구조감의 산미와 깔끔한 마무리로 과일향의 선명함을 기분 좋게 즐길 수 있는 커피",
+            "산뜻한 시트러스에 레드커런트의 진한 단맛이 더해졌으며"
+          ]
+        },
+        {
+          "product_id": "1245:no17",
+          "reason": "산미가 4/5이고 감귤과 크랜베리 등 화사한 과일 풍미 뒤에 깔끔한 여운이 남습니다.",
+          "excerpts": [
+            "산미: 4/5",
+            "컵 노트: 플로럴, 천도복숭아, 감귤, 골드 키위, 크랜베리",
+            "화사한 과일 노트와 깔끔하게 떨어지는 피니시의 조화"
+          ]
+        },
+        {
+          "product_id": "1245:no20",
+          "reason": "천도복숭아와 금귤의 산뜻함 뒤로 차처럼 깨끗한 느낌이 남습니다.",
+          "excerpts": [
+            "천도복숭아와 금귤의 산뜻함 뒤로 복숭아 우롱티의 은은한 향과 섬세하고 깨끗한 여운이 이어지는 에티오피아 딤투 허니"
+          ]
+        },
+        {
+          "product_id": "1245:no4",
+          "reason": "상큼한 과일 맛에 달콤하고 깨끗한 여운이 이어집니다.",
+          "excerpts": [
+            "화사한 꽃향과 상큼한 과일 향미가 밝게 피어나는 시즈널 에스프레소 블렌드",
+            "달콤하고 깨끗한 여운으로 마무리됩니다"
+          ]
+        },
+        {
+          "product_id": "1148:no55",
+          "reason": "구아바와 애플망고의 과즙감 뒤로 자두 요거트처럼 산뜻한 여운이 남습니다.",
+          "excerpts": [
+            "산미: 4/5",
+            "핑크 구아바와 애플망고의 풍성한 과즙, 자두 요거트의 산뜻한 여운",
+            "내추럴의 복합성이 깨끗하게 표현됩니다"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q009",
+      "input": {
+        "query": "홈 에스프레소용 원두 추천. 가벼운 바디에 꽃향이랑 상큼한 과일 맛 나는 걸로"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no4"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "brewing_method",
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "mixed"
+        ],
+        "source_product_ids": [
+          "1245:no4"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no4",
+          "reason": "에스프레소 블렌드로 명시되어 있고 꽃향과 상큼한 과일 향미가 있으며 바디감이 1/5로 가볍습니다.",
+          "excerpts": [
+            "화사한 꽃향과 상큼한 과일 향미가 밝게 피어나는 시즈널 에스프레소 블렌드",
+            "바디감: 1/5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q010",
+      "input": {
+        "query": "매일 에스프레소로 내려 마실 중강배전 원두 찾고 있습니다. 고소한 맛이 중심이고 산미는 은은하게만 있으면 좋겠어요."
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no5"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "brewing_method",
+          "taste_preference",
+          "combined",
+          "roast_level"
+        ],
+        "expression_tags": [
+          "mixed"
+        ],
+        "source_product_ids": [
+          "1245:no5"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no5",
+          "reason": "중강배전이며 구운 아몬드의 고소함과 만다린의 은은한 산미가 있는 데일리 에스프레소입니다.",
+          "excerpts": [
+            "부드러운 단맛이 균형 있게 어우러진 데일리 에스프레소 블렌드",
+            "밀크 초콜릿의 달콤함과 구운 아몬드의 고소함, 만다린의 은은한 산미가 균형 있게 어우러진",
+            "로스팅 단계: Medium Dark",
+            "산미: 2/5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q011",
+      "input": {
+        "query": "다크 로스팅 원두 추천"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no6",
+          "1148:no14"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "roast_level"
+        ],
+        "expression_tags": [
+          "coffee_terms"
+        ],
+        "source_product_ids": [
+          "1245:no6"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no6",
+          "reason": "올드네이버의 로스팅 단계가 다크로 표기되어 있습니다.",
+          "excerpts": [
+            "로스팅 단계: Dark"
+          ]
+        },
+        {
+          "product_id": "1148:no14",
+          "reason": "산토네그로의 로스팅 단계가 다크로 표기되어 있습니다.",
+          "excerpts": [
+            "로스팅 단계: Dark"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q012",
+      "input": {
+        "query": "디카페인은 왜 이렇게 다 밍밍하죠? 핸드드립으로 마실 건데 과일 향 좀 나는 거 없나요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no13"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "brewing_method",
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "everyday_language",
+          "negation"
+        ],
+        "source_product_ids": [
+          "1245:no13"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "beginner"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no13",
+          "reason": "핸드드립 디카페인으로 소개되고 패션프루트와 체리 노트가 있으며 디카페인임에도 선명한 캐릭터를 구현한다고 설명됩니다.",
+          "excerpts": [
+            "스티머스가 처음으로 선보이는 핸드드립 디카페인입니다",
+            "로즈마리, 베르가모트, 패션프루트, 체리, 모스카토 와인",
+            "디카페인임에도 밀도 있고 선명한 캐릭터를 구현합니다"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q013",
+      "input": {
+        "query": "디카페인인데 신맛 거의 없는 거 있나요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1148:no17"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "combined"
+        ],
+        "expression_tags": [
+          "everyday_language",
+          "negation"
+        ],
+        "source_product_ids": [
+          "1148:no17"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "beginner"
+      },
+      "evidence": [
+        {
+          "product_id": "1148:no17",
+          "reason": "디카페인으로 명시되어 있으며 산미가 1/5로 매우 낮습니다.",
+          "excerpts": [
+            "디카페인: 예",
+            "산미: 1/5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q014",
+      "input": {
+        "query": "디카페인으로 바꾸려고요. 과일 맛이 진하고 끝맛은 깔끔한 원두 있나요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1148:no21"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "combined"
+        ],
+        "expression_tags": [
+          "everyday_language"
+        ],
+        "source_product_ids": [
+          "1148:no21"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "beginner"
+      },
+      "evidence": [
+        {
+          "product_id": "1148:no21",
+          "reason": "디카페인이며 블루베리 콩포트 같은 농밀한 과일 풍미와 깔끔한 후미가 명시되어 있습니다.",
+          "excerpts": [
+            "디카페인: 예",
+            "블루베리 콩포트 같은 농밀한 과일 풍미가 겹쳐지고",
+            "깔끔하게 마무리되는 후미가 매력적입니다"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q015",
+      "input": {
+        "query": "집에서 라떼 만들어 마시려는데 신맛 적고 견과류처럼 고소한 원두 뭐가 좋아요?"
+      },
+      "expected_output": {
+        "reference_context_ids": []
+      },
+      "metadata": {
+        "question_types": [
+          "combined",
+          "taste_preference"
+        ],
+        "expression_tags": [
+          "everyday_language"
+        ],
+        "source_product_ids": [
+          "1148:no1"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "beginner",
+        "evaluation_status": "deferred",
+        "deferral_reason": "현재 상품 자료로는 라테에 적합한지 확인할 수 없습니다."
+      },
+      "evidence": []
+    },
+    {
+      "id": "Q016",
+      "input": {
+        "query": "친구들이랑 송년회 때 마실 건데 크리스마스나 연말 기념으로 나온 커피 뭐가 좋을까?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1148:no5",
+          "1148:no7",
+          "1245:no1",
+          "1245:no2"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "combined"
+        ],
+        "expression_tags": [
+          "everyday_language"
+        ],
+        "source_product_ids": [
+          "1148:no5"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "beginner"
+      },
+      "evidence": [
+        {
+          "product_id": "1148:no5",
+          "reason": "한 해를 마무리하며 추억을 함께 나누는 자리에 어울리는 크리스마스 블렌드입니다.",
+          "excerpts": [
+            "원두 유형: 블렌드",
+            "올해를 마무리하기 좋은 방법, 이 커피와 함께 소중한 추억을 나눠보세요",
+            "상품명: 크리스마스 블렌드: 올해를 마무리하기 좋은 방법"
+          ]
+        },
+        {
+          "product_id": "1148:no7",
+          "reason": "올해의 기억을 함께 나누는 자리에 어울리는 크리스마스 블렌드입니다.",
+          "excerpts": [
+            "원두 유형: 블렌드",
+            "올해의 기억을 나누는 자리에도",
+            "상품명: 크리스마스 블렌드: 올해를 마무리하기 좋은 방법 두 번째"
+          ]
+        },
+        {
+          "product_id": "1245:no1",
+          "reason": "한 해의 마지막 밤에 색종이가 쏟아지는 축제를 주제로 만든 홀리데이 블렌드입니다.",
+          "excerpts": [
+            "원두 유형: 블렌드",
+            "지나가는 한 해의 마지막 밤, 새해가 시작되는 순간 머리 위로 쏟아지는 색종이, 컨페티."
+          ]
+        },
+        {
+          "product_id": "1245:no2",
+          "reason": "크리스마스를 주제로 하며 소중한 사람과 함께 마시는 연말 커피로 소개됩니다.",
+          "excerpts": [
+            "원두 유형: 블렌드",
+            "소중한 사람과 마주 앉은 연말의 테이블 위에, 한여름의 열대과일처럼 반짝이는 순간이 되길 바랍니다."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q017",
+      "input": {
+        "query": "애너로빅 내추럴 중에 산미가 쨍하면서도 과일 단맛이 진하게 느껴지는 원두 추천해주세요."
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no12",
+          "1148:no34",
+          "1245:no27",
+          "1245:no39"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "combined"
+        ],
+        "expression_tags": [
+          "coffee_terms"
+        ],
+        "source_product_ids": [
+          "1245:no12"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "advanced"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no12",
+          "reason": "산미가 5/5이며 라즈베리와 자두, 포도의 짙은 풍미에 깊은 단맛이 어우러집니다. 단맛은 초콜릿에 빗대어 소개됩니다.",
+          "excerpts": [
+            "가공 방식: Anaerobic Natural",
+            "산미: 5/5",
+            "베리류와 포도의 과일 풍미에 플로럴한 향긋함, 화려하고 진한 여운이 보여지는 바샤 베켈레 커피",
+            "라즈베리·자두·포도의 와이니한 뉘앙스와 초콜릿의 깊은 단맛이 균형 있게 조화를 이뤄"
+          ]
+        },
+        {
+          "product_id": "1148:no34",
+          "reason": "높은 산미에 포도와 블루베리의 짙은 과일 풍미가 나고 단맛이 길게 이어집니다.",
+          "excerpts": [
+            "가공 방식: Anaerobic Natural",
+            "산미: 4/5",
+            "포도와 블루베리의 짙은 과일 풍미, 피칸의 고소함을 지나 길게 이어지는 달콤한 여운"
+          ]
+        },
+        {
+          "product_id": "1245:no27",
+          "reason": "높은 산미와 함께 적포도와 체리를 떠올리게 하는 진한 풍미와 단맛이 나타납니다.",
+          "excerpts": [
+            "가공 방식: Anaerobic Natural",
+            "산미: 4/5",
+            "적포도와 체리를 연상시키는 깊고 풍부한 풍미와 단맛이 살아나며"
+          ]
+        },
+        {
+          "product_id": "1245:no39",
+          "reason": "높은 산미에 청포도와 망고를 연상시키는 과일 향과 깊은 단맛이 더해집니다.",
+          "excerpts": [
+            "가공 방식: Anaerobic Natural",
+            "산미: 4/5",
+            "컵 노트: 청포도, 샴페인, 망고, 라벤더",
+            "응축된 복합미와 72시간 무산소 발효가 어우러져 화려한 과실 향미와 깊은 단맛을 선사하는 알로 커피"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q018",
+      "input": {
+        "query": "워시드 원두 중에 과일 맛이 선명하고 단맛도 좋은 거 뭐 있어?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1148:no33",
+          "1148:no19",
+          "1148:no31",
+          "1148:no66",
+          "1245:no14",
+          "1245:no10",
+          "1148:no37"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "combined"
+        ],
+        "expression_tags": [
+          "mixed"
+        ],
+        "source_product_ids": [
+          "1148:no33"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "advanced"
+      },
+      "evidence": [
+        {
+          "product_id": "1148:no33",
+          "reason": "산미 수치는 낮아도 과일의 인상이 뚜렷하며 농축된 듯한 풍미와 진한 단맛이 함께 나타납니다.",
+          "excerpts": [
+            "가공 방식: Washed",
+            "산미: 2/5",
+            "과일의 풍미를 그대로 농축해 놓은 듯한 진하고 풍부한 맛",
+            "선명한 과일의 산미와 진한 단맛이 어우러지는 점이 좋았습니다",
+            "풍미가 충분히 진하면서도 과일의 인상이 또렷하게 느껴져"
+          ]
+        },
+        {
+          "product_id": "1148:no19",
+          "reason": "선명한 크랜베리와 체리 풍미에 복숭아의 달콤함과 시럽 같은 단맛이 더해집니다.",
+          "excerpts": [
+            "가공 방식: Fully Washed",
+            "크랜베리의 산뜻한 과즙감과 복숭아의 달콤함, 콘시럽처럼 진득한 단맛의 조화",
+            "크랜베리와 체리의 선명한 과일 향미"
+          ]
+        },
+        {
+          "product_id": "1148:no31",
+          "reason": "또렷한 파인애플 향과 함께 열대과일의 풍성한 향미에 꿀 같은 단맛이 더해집니다.",
+          "excerpts": [
+            "가공 방식: Washed",
+            "파인애플의 향미가 굉장히 또렷하게 느껴졌던 커피입니다",
+            "파인애플 주스처럼 생동감 넘치는 과즙에 망고의 달콤함이 겹겹이 펼쳐지는 한 잔",
+            "리치와 망고로 이어지는 열대과일의 풍미에 꿀 같은 단맛이 더해져"
+          ]
+        },
+        {
+          "product_id": "1148:no66",
+          "reason": "복숭아와 망고스틴의 선명한 풍미 뒤로 응축된 단맛이 이어집니다.",
+          "excerpts": [
+            "가공 방식: Washed, Dark Room Dry",
+            "엘더플라워와 복숭아, 망고스틴의 선명한 향미 위로 다크룸 건조에서 오는 응축된 단맛"
+          ]
+        },
+        {
+          "product_id": "1245:no14",
+          "reason": "자몽과 레드커런트 등 과일 향이 선명하며 레드커런트의 진한 단맛이 돋보입니다.",
+          "excerpts": [
+            "가공 방식: Washed",
+            "케냐 커피 특유의 밝고 탄탄한 구조감의 산미와 깔끔한 마무리로 과일향의 선명함을 기분 좋게 즐길 수 있는 커피",
+            "산뜻한 시트러스에 레드커런트의 진한 단맛이 더해졌으며"
+          ]
+        },
+        {
+          "product_id": "1245:no10",
+          "reason": "시트러스와 잘 익은 자두의 과즙감이 살아 있고 빨간 사과의 단맛이 더해집니다.",
+          "excerpts": [
+            "가공 방식: Anaerobic Washed",
+            "무산소 발효 특유의 화사한 향과 주시한 과일 풍미가 살아 있으면서도 워시드 게이샤 특유의 깔끔하고 투명한 결을 잃지 않아 균형 있게 즐길 수 있는 페루 게이샤",
+            "화사한 시트러스와 잘 익은 자두의 주시함, 빨간 사과의 단맛"
+          ]
+        },
+        {
+          "product_id": "1148:no37",
+          "reason": "워시드 원두로 넥타린과 리치 요거트 등 각각의 향미가 또렷하고, 식을수록 열대과일의 단맛이 풍부해집니다.",
+          "excerpts": [
+            "가공 방식: Washed",
+            "여러 뉘앙스가 풍부하게 드러나면서도 각각의 인상이 또렷해",
+            "자스민과 넥타린의 산뜻함, 리치 요거트를 떠올리는 부드러움에 사과 주스 같은 맑은 단맛이 어우러집니다",
+            "식을수록 풍부해지는 열대과일의 단맛"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q019",
+      "input": {
+        "query": "매일 마실 싱글 오리진 추천해 주세요. 라이트 로스팅 중에서도 산미가 낮은 걸로요. 꽃향까지 나면 더 좋겠어요."
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no24",
+          "1245:no7",
+          "1148:no33"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "combined",
+          "roast_level"
+        ],
+        "expression_tags": [
+          "mixed"
+        ],
+        "source_product_ids": [
+          "1245:no24"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no24",
+          "reason": "라이트 로스팅으로 산미가 2/5인 싱글 오리진으로 데일리로 부담 없이 즐길 수 있고 플로럴한 마무리와 깔끔한 단맛이 있습니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "로스팅 단계: Light",
+            "산미: 2/5",
+            "플로럴하고 편안하게 마무리되는",
+            "깔끔한 여운과 기분 좋은 단맛이 안정적인 균형을 이뤄, 데일리로 부담 없이 즐기실 수 있는 커피"
+          ]
+        },
+        {
+          "product_id": "1245:no7",
+          "reason": "라이트 로스팅으로 산미가 2/5인 싱글 오리진으로 데일리의 매력을 갖췄다고 소개되며 꽃향과 단맛을 깔끔하게 즐길 수 있습니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "로스팅 단계: Light",
+            "산미: 2/5",
+            "꽃향과 과일 단맛이 조화를 이루어 탄자니아의 우아한 매력을 깔끔하게 즐길 수 있는 커피",
+            "데일리와 스페셜티의 매력을 모두 갖췄다고"
+          ]
+        },
+        {
+          "product_id": "1148:no33",
+          "reason": "라이트 로스팅 싱글 오리진으로 산미가 2/5이고 자스민 향이 남습니다. 상품 설명에는 과일의 산미가 선명하다고 적혀 있으며 데일리 용도는 명시되지 않았습니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "로스팅 단계: Light",
+            "산미: 2/5",
+            "자스민의 우아한 여운",
+            "이번에도 선명한 과일의 산미와 진한 단맛이 어우러지는 점이 좋았습니다."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q020",
+      "input": {
+        "query": "허니 프로세스 원두 중에 베리 노트가 있고 단맛은 진한데 바디는 무겁지 않은 게 있을까요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no31",
+          "1245:no51"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "combined"
+        ],
+        "expression_tags": [
+          "coffee_terms",
+          "negation"
+        ],
+        "source_product_ids": [
+          "1245:no31"
+        ],
+        "comparison_product_ids": [],
+        "domain_knowledge_level": "advanced"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no31",
+          "reason": "블랙 허니 가공으로 블루베리와 블랙베리 노트와 진득한 단맛이 있고 바디감이 1/5로 가볍습니다.",
+          "excerpts": [
+            "가공 방식: Black Honey",
+            "블루베리, 블랙베리, 체리, 캔디",
+            "블랙 허니 가공으로 진득한 단맛과 입체적인 향미",
+            "바디감: 1/5"
+          ]
+        },
+        {
+          "product_id": "1245:no51",
+          "reason": "더블 애너로빅 허니 가공으로 딸기 노트와 더 진한 단맛이 있고 바디감이 1/5로 가볍습니다.",
+          "excerpts": [
+            "가공 방식: Double Anaerobic Honey",
+            "라벤더, 히비스커스, 패션프루트, 딸기, 장미",
+            "더 진한 단맛과 풍미 강도를 끌어냈습니다",
+            "바디감: 1/5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q021",
+      "input": {
+        "query": "올드네이버랑 비슷한 다른 원두 추천해줘"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no6",
+          "1148:no14"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "comparison"
+        ],
+        "expression_tags": [
+          "everyday_language"
+        ],
+        "source_product_ids": [
+          "1245:no6",
+          "1148:no14"
+        ],
+        "comparison_product_ids": [
+          "1245:no6"
+        ],
+        "domain_knowledge_level": "beginner"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no6",
+          "reason": "비교 기준인 올드네이버는 다크 로스팅이며 산미가 낮고 바디감이 높습니다. 다크 초콜릿과 헤이즐넛 풍미에 흑설탕의 단맛이 더해지고 여운이 깁니다.",
+          "excerpts": [
+            "로스팅 단계: Dark",
+            "산미: 1/5",
+            "바디감: 4/5",
+            "다크 초콜릿과 헤이즐넛, 흑설탕의 진한 단맛이 어우러지고 여운이 길게 이어집니다"
+          ]
+        },
+        {
+          "product_id": "1148:no14",
+          "reason": "올드네이버와 같은 다크 로스팅과 산미 수치에 코코아와 견과류 풍미, 긴 여운이 공통점입니다. 바디감은 2/5로 올드네이버의 4/5보다 낮습니다.",
+          "excerpts": [
+            "로스팅 단계: Dark",
+            "산미: 1/5",
+            "바디감: 2/5",
+            "코코아, 마카다미아, 깊은 캐러멜, 깨끗한, 긴 여운"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q022",
+      "input": {
+        "query": "플레이어로 에스프레소 내려 먹는데 초콜릿이랑 견과류 맛은 딱 좋거든. 여기서 산미는 좀 덜하고 바디는 더 묵직한 거 없을까?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no5",
+          "1245:no6"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "comparison",
+          "combined",
+          "brewing_method"
+        ],
+        "expression_tags": [
+          "mixed"
+        ],
+        "source_product_ids": [
+          "1245:no5",
+          "1245:no6"
+        ],
+        "comparison_product_ids": [
+          "1245:no5"
+        ],
+        "domain_knowledge_level": "advanced"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no5",
+          "reason": "비교 기준 상품으로, 밀크 초콜릿과 구운 아몬드 노트의 에스프레소이며 산미는 2/5, 바디감은 3/5입니다.",
+          "excerpts": [
+            "밀크 초콜릿, 만다린, 구운 아몬드, 웰 밸런스",
+            "산미: 2/5",
+            "바디감: 3/5",
+            "스티머스의 데일리 에스프레소입니다"
+          ]
+        },
+        {
+          "product_id": "1245:no6",
+          "reason": "추천 대안으로, 다크 초콜릿과 헤이즐넛 노트의 에스프레소이며 산미는 1/5로 더 낮고 바디감은 4/5로 더 묵직합니다.",
+          "excerpts": [
+            "다크 초콜릿, 헤이즐넛, 흑설탕, 롱애프터테이스트",
+            "산미: 1/5",
+            "바디감: 4/5",
+            "진하고 묵직한 커피를 좋아하는 분들께 잘 맞는 클래식 에스프레소입니다"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q023",
+      "input": {
+        "query": "핑크 이그조틱 마시고 구아바 맛에 반했어요. 블렌드 말고 싱글 오리진 중에도 비슷한 게 있나요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1148:no3",
+          "1148:no55",
+          "1245:no43",
+          "1148:no24",
+          "1245:no45",
+          "1245:no35"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "comparison",
+          "combined"
+        ],
+        "expression_tags": [
+          "mixed",
+          "negation"
+        ],
+        "source_product_ids": [
+          "1148:no3",
+          "1148:no55"
+        ],
+        "comparison_product_ids": [
+          "1148:no3"
+        ],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1148:no3",
+          "reason": "비교 기준 상품으로, 핑크 구아바 노트가 있는 블렌드입니다.",
+          "excerpts": [
+            "원두 유형: 블렌드",
+            "라벤더, 핑크 구아바, 라즈베리, 수마크(Sumac), 브라운 슈거"
+          ]
+        },
+        {
+          "product_id": "1148:no55",
+          "reason": "추천 대안으로, 핑크 구아바의 풍성한 과즙이 명시된 싱글 오리진입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "핑크 구아바와 애플망고의 풍성한 과즙"
+          ]
+        },
+        {
+          "product_id": "1245:no43",
+          "reason": "추천 대안으로, 컵 노트에 핑크 구아바가 있는 싱글 오리진입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "자스민, 히비스커스, 파인애플, 오렌지, 핑크 구아바"
+          ]
+        },
+        {
+          "product_id": "1148:no24",
+          "reason": "추천 대안으로, 기준 상품과 같은 라벤더 향에 구아바 젤리 노트가 있는 싱글 오리진입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "라벤더, 오렌지 초콜릿, 구아바 젤리"
+          ]
+        },
+        {
+          "product_id": "1245:no45",
+          "reason": "추천 대안으로, 기준 상품처럼 라즈베리와 구아바 노트가 함께 있는 싱글 오리진입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "라즈베리, 딸기, 적사과, 구아바, 솜사탕"
+          ]
+        },
+        {
+          "product_id": "1245:no35",
+          "reason": "추천 대안으로, 구아바 노트와 열대과일의 단맛이 있는 싱글 오리진입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "적사과, 구아바, 크랜베리, 자두, 얼그레이",
+            "크랜베리의 산미와 열대과일의 단맛이 조화로운"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q024",
+      "input": {
+        "query": "클라리멘토 디카페인 맛있게 마셨는데 이번엔 그거보다 산미 더 있고 과일 맛 또렷한 디카페인으로 가려고요. 뭐가 있고 어떻게 달라요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1148:no17",
+          "1148:no21",
+          "1245:no13"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "comparison",
+          "combined"
+        ],
+        "expression_tags": [
+          "mixed"
+        ],
+        "source_product_ids": [
+          "1148:no17",
+          "1148:no21"
+        ],
+        "comparison_product_ids": [
+          "1148:no17"
+        ],
+        "domain_knowledge_level": "intermediate"
+      },
+      "evidence": [
+        {
+          "product_id": "1148:no17",
+          "reason": "비교 기준 상품으로, 산미가 1/5로 낮고 조청과 꿀 같은 깨끗한 단맛이 중심인 디카페인입니다.",
+          "excerpts": [
+            "디카페인: 예",
+            "산미: 1/5",
+            "카카오 닙스, 조청, 꿀, 깨끗한, 말린 과일, 누룽지 사탕",
+            "깨끗한 단맛을 중심에 두었습니다"
+          ]
+        },
+        {
+          "product_id": "1148:no21",
+          "reason": "추천 대안으로, 산미가 4/5로 더 높고 블루베리 콩포트 같은 농밀한 과일 풍미가 있는 디카페인입니다.",
+          "excerpts": [
+            "디카페인: 예",
+            "산미: 4/5",
+            "블루베리 콩포트 같은 농밀한 과일 풍미"
+          ]
+        },
+        {
+          "product_id": "1245:no13",
+          "reason": "추천 대안으로, 산미가 4/5로 더 높고 패션프루트와 체리 노트가 있으며 선명한 캐릭터를 지닌 디카페인입니다.",
+          "excerpts": [
+            "디카페인: 예",
+            "산미: 4/5",
+            "로즈마리, 베르가모트, 패션프루트, 체리, 모스카토 와인",
+            "디카페인임에도 밀도 있고 선명한 캐릭터를 구현합니다"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Q025",
+      "input": {
+        "query": "부르사 휴레 블랙 허니의 블루베리 풍미가 마음에 들었어요. 허니 말고 내추럴 계열의 에티오피아 싱글 오리진 중에도 비슷한 게 있을까요?"
+      },
+      "expected_output": {
+        "reference_context_ids": [
+          "1245:no31",
+          "1245:no12",
+          "1245:no26",
+          "1148:no22",
+          "1148:no21"
+        ]
+      },
+      "metadata": {
+        "question_types": [
+          "comparison",
+          "combined"
+        ],
+        "expression_tags": [
+          "coffee_terms",
+          "negation"
+        ],
+        "source_product_ids": [
+          "1245:no31",
+          "1245:no12"
+        ],
+        "comparison_product_ids": [
+          "1245:no31"
+        ],
+        "domain_knowledge_level": "advanced"
+      },
+      "evidence": [
+        {
+          "product_id": "1245:no31",
+          "reason": "비교 기준 상품으로, 블루베리 노트가 있는 에티오피아 블랙 허니 싱글 오리진입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "국가: Ethiopia",
+            "가공 방식: Black Honey",
+            "블루베리, 블랙베리, 체리, 캔디"
+          ]
+        },
+        {
+          "product_id": "1245:no12",
+          "reason": "추천 대안으로, 블루베리 노트가 있는 에티오피아 애너로빅 내추럴 싱글 오리진입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "국가: Ethiopia",
+            "가공 방식: Anaerobic Natural",
+            "라벤더, 히비스커스, 라즈베리, 포도, 블루베리"
+          ]
+        },
+        {
+          "product_id": "1245:no26",
+          "reason": "추천 대안으로, 블루베리 노트가 있는 에티오피아 내추럴 싱글 오리진입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "국가: Ethiopia",
+            "가공 방식: Natural",
+            "라벤더, 블루베리, 복숭아, 리치, 자두"
+          ]
+        },
+        {
+          "product_id": "1148:no22",
+          "reason": "추천 대안으로, 블루베리 소다의 과즙감이 있는 에티오피아 내추럴 싱글 오리진입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "국가: Ethiopia",
+            "가공 방식: Natural",
+            "블루베리 소다의 톡톡 튀는 과즙감"
+          ]
+        },
+        {
+          "product_id": "1148:no21",
+          "reason": "추천 대안으로, 블루베리 콩포트 노트가 있는 에티오피아 내추럴 싱글 오리진이며 디카페인입니다.",
+          "excerpts": [
+            "원두 유형: 싱글 오리진",
+            "국가: Ethiopia",
+            "가공 방식: Natural, Mountain Water Decaffeinated",
+            "블루베리 콩포트, 말린 대추, 당밀"
+          ]
+        }
+      ]
+    }
+  ]
+}
