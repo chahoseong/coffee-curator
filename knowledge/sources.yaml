@@ -1,0 +1,389 @@
+# Coffee Curator 커피 도메인 지식 원출처 레지스트리
+# - 모든 지식 문서의 인라인 인용([SRC-XX §위치])은 이 파일의 id와 1:1로 대응한다.
+# - 동일 연구에서 파생된 논문·어휘집·해설 자료는 동일한 independent_group으로 묶어
+#   독립 교차 검증 출처로 중복 계산하지 않는다.
+# - access_scope(열람 범위)와 redistribution_note(저작권·재배포 조건)를 구분한다.
+
+schema_version: "1.0"
+last_verified: "2026-12-30"
+
+sources:
+  - id: SRC-01
+    title: "SCA 표준 103-2024 커피가치평가: 묘사 평가 (한국어판)"
+    authors_or_org: "Specialty Coffee Association (SCA)"
+    year: 2024
+    source_type: "official_standard"
+    tier: "tier1_standard"
+    independent_group: "sca_cva_2024"
+    derived_note: "일부 후각·마우스필 레퍼런스는 WCR Sensory Lexicon(wcr_lexicon_ksu)을 참고함"
+    access_scope: "full_text"
+    url: "https://korea.sca.coffee/s/SCA-103_CVA-KrSecured.pdf"
+    redistribution_note: "© 2024 SCA. 허가 및 출처 표시 조건부 재생산 가능. 본 저장소에는 원문 PDF를 포함하지 않고 요약·재서술 및 위치 인용만 기록함."
+    scope_and_limitations: "아라비카 생두 및 로스팅·브루잉 커피의 객관적 묘사 평가 표준. 품질 선호나 일반 소비자의 일상 어휘를 직접 정의하지 않음."
+
+  - id: SRC-02
+    title: "Development of a 'living' lexicon for descriptive sensory analysis of brewed coffee"
+    authors_or_org: "Chambers IV, E., Sanchez, K., Phan, U. X. T., Miller, R., Civille, G. V., & Di Donfrancesco, B."
+    publication: "Journal of Sensory Studies, 31(6), 465-480"
+    year: 2016
+    doi: "10.1111/joss.12237"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "wcr_lexicon_ksu"
+    access_scope: "full_text"
+    url: "https://pages.uoregon.edu/chendon/coffee_literature/coffee_lit_rev/2024_ep13_part2_the_lexicon_paper_kathie_and_bronwen.pdf"
+    redistribution_note: "CC BY-NC (Wiley Open Access). 비상업적 출처 표시 이용 가능. 원문 PDF 미포함."
+    scope_and_limitations: "14개국 105종 커피(주로 아라비카, 일부 로부스타 블렌드)와 훈련된 미국 관능 패널 기반 110개 묘사 어휘 구축."
+
+  - id: SRC-03
+    title: "World Coffee Research Sensory Lexicon (Version 2.0)"
+    authors_or_org: "World Coffee Research (WCR)"
+    year: 2017
+    source_type: "official_lexicon"
+    tier: "tier1_standard"
+    independent_group: "wcr_lexicon_ksu"
+    derived_note: "SRC-02(Chambers et al., 2016) 연구의 공식 산출물 및 2판 개정판. SRC-02와 독립 출처로 중복 계산하지 않음."
+    access_scope: "full_text"
+    url: "https://worldcoffeeresearch.org/resources/sensory-lexicon"
+    redistribution_note: "© 2017 World Coffee Research. 개인·교육용 무료 다운로드/인쇄 허용, 재배포 권한 별도. 원문 PDF 미포함."
+    scope_and_limitations: "가치중립적 묘사 도구이며, 미국 중심 레퍼런스(2판에서 24개 글로벌 레퍼런스 보강)와 105종 표본 기반의 활성(living) 문서라는 한계를 스스로 명시."
+
+  - id: SRC-04
+    title: "Roasting Conditions and Coffee Flavor: A Multi-Study Empirical Investigation"
+    authors_or_org: "Münchow, M., Alstrup, J., Steen, I., & Giacalone, D."
+    publication: "Beverages, 6(2), 29"
+    year: 2020
+    doi: "10.3390/beverages6020029"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "coffeemind_sdu_roast"
+    access_scope: "full_text"
+    url: "https://www.mdpi.com/2306-5710/6/2/29"
+    redistribution_note: "CC BY 4.0 (MDPI Open Access). 출처 표시 조건으로 활용 가능."
+    scope_and_limitations: "8개 관능 묘사 연구(Study 1은 SRC-05 Giacalone et al. 2019 데이터 재분석). 워시드 아라비카, 프렌치프레스 추출, Agtron Gourmet 46-99 범위 중심이므로 극약배전·극강배전 및 타 가공/추출법 일반화 시 주의."
+
+  - id: SRC-05
+    title: "Common roasting defects in coffee: Aroma composition, sensory characterization and consumer perception"
+    authors_or_org: "Giacalone, D., Degn, T. K., Yang, N., Liu, C., Fisk, I., & Münchow, M."
+    publication: "Food Quality and Preference, 71, 463-474"
+    year: 2019
+    doi: "10.1016/j.foodqual.2018.03.009"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "coffeemind_sdu_roast"
+    derived_note: "SRC-04(Münchow et al., 2020)의 Study 1 원본 연구. 독립 출처로 중복 계산하지 않음."
+    access_scope: "abstract_only"
+    url: "https://doi.org/10.1016/j.foodqual.2018.03.009"
+    redistribution_note: "출판사 저작권(Elsevier). 공개 PDF 경로 접근 제한(HTTP 403)으로 EuropePMC 공개 초록 범위만 확인·인용."
+    scope_and_limitations: "단일 아라비카 생두의 정상 로스팅 1종과 결함 로스팅 5종(light, dark, scorched, baked, underdeveloped), 소비자 N=83 대상. 초록에서 직접 확인된 결과만 인용."
+
+  - id: SRC-06
+    title: "From Chemical Transformations to Cup Quality: Integrated Insights into Key Non-Volatile Compounds, Aroma-Active Compounds and Sensory Evolution During Continuous Roasting Stages in Yunnan Arabica Coffee"
+    authors_or_org: "Chen, Y., Guo, S., Wang, Y., Wang, X., Tong, T., Gao, W., Ma, K., & Ma, L."
+    publication: "Foods, 15(19), 3569"
+    year: 2026
+    doi: "10.3390/foods15193569"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "cau_yunnan_roast_2026"
+    access_scope: "full_text"
+    url: "https://www.mdpi.com/2304-8158/15/19/3569"
+    redistribution_note: "CC BY 4.0 (MDPI Open Access)."
+    scope_and_limitations: "중국 윈난 아라비카 생두의 연속 8단계(S0-S8) 로스팅 과정 화학·관능 추적 연구. 특정 산지·로스팅 조건의 결과이며, 최적 단계(S4)는 전문가 커핑 기준임."
+
+  - id: SRC-07
+    title: "Manipulating and Measuring a Key Attribute in Drip Brew Coffee (25, Issue 15)"
+    authors_or_org: "Batali, M. E. (Specialty Coffee Association / UC Davis Coffee Center)"
+    publication: "25, Issue 15 (based on Batali, Cotter, Frost, Ristenpart, & Guinard, ACS Food Sci. Technol.)"
+    year: 2021
+    source_type: "official_research_summary"
+    tier: "tier1_research"
+    independent_group: "ucdavis_bcc_series"
+    access_scope: "full_text"
+    url: "https://sca.coffee/sca-news/25/issue-15/manipulating-and-measuring-a-key-attribute-in-drip-brew-coffee-zwlhz"
+    redistribution_note: "SCA 공식 공개 기사(열람 가능, 전문 복제 불가)."
+    scope_and_limitations: "온두라스 워시드 아라비카 드립 브루 744개 추출점(TDS 1.0-1.5%, PE 16-24%, 3개 배전도·3개 추출온도), 소비자 119명 대상."
+
+  - id: SRC-08
+    title: "How Hot is Hot Enough? Brew Temperature, Sensory Profile, and Consumer Acceptance of Brewed Coffee (25, Issue 15)"
+    authors_or_org: "Cotter, A. R. (Specialty Coffee Association / UC Davis Coffee Center)"
+    publication: "25, Issue 15 (based on Batali et al., 2020 Sci. Rep. & Cotter et al., 2021 J. Food Sci.)"
+    year: 2021
+    source_type: "official_research_summary"
+    tier: "tier1_research"
+    independent_group: "ucdavis_bcc_series"
+    derived_note: "SRC-07, SRC-09, SRC-10과 동일한 UC Davis Coffee Brewing Control Chart 연구 시리즈. 독립 출처로 중복 계산하지 않음."
+    access_scope: "full_text"
+    url: "https://sca.coffee/sca-news/25/issue-15/how-hot-is-hot-enough-brew-temperature-sensory-profile-and-consumer-acceptance-of-brewed-coffee-5dj5b"
+    redistribution_note: "SCA 공식 공개 기사(열람 가능, 전문 복제 불가)."
+    scope_and_limitations: "온두라스 미디엄 로스트 싱글오리진 드립 커피 27종, 훈련 패널 12명·블랙커피 소비자 118명(대학생 비중 높음) 대상."
+
+  - id: SRC-09
+    title: "Consumer preferences for black coffee are spread over a wide range of brew strengths and extraction yields"
+    authors_or_org: "Cotter, A. R., Batali, M. E., Ristenpart, W. D., & Guinard, J.-X."
+    publication: "Journal of Food Science, 86(1), 194-205"
+    year: 2021
+    doi: "10.1111/1750-3841.15561"
+    pmid: "33340109"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "ucdavis_bcc_series"
+    derived_note: "SRC-08 해설 기사의 기반 논문 중 하나. 독립 출처로 중복 계산하지 않음."
+    access_scope: "abstract_only"
+    url: "https://pubmed.ncbi.nlm.nih.gov/33340109/"
+    redistribution_note: "출판사 저작권(Wiley). PubMed/EuropePMC 공개 초록 범위만 확인·인용."
+    scope_and_limitations: "미디엄 로스트 싱글오리진 블랙 드립 커피, 대학생 비중이 높은 블랙커피 음용자 118명 대상."
+
+  - id: SRC-10
+    title: "Effects of brew strength, brew yield, and roast on the sensory quality of drip brewed coffee"
+    authors_or_org: "Frost, S. C., Ristenpart, W. D., & Guinard, J.-X."
+    publication: "Journal of Food Science, 85(8), 2530-2543"
+    year: 2020
+    doi: "10.1111/1750-3841.15326"
+    pmid: "32652586"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "ucdavis_bcc_series"
+    derived_note: "SRC-07, SRC-08과 동일한 UC Davis Brewing Fundamentals 시리즈. 독립 출처로 중복 계산하지 않음."
+    access_scope: "abstract_only"
+    url: "https://pubmed.ncbi.nlm.nih.gov/32652586/"
+    redistribution_note: "출판사 저작권(Wiley). PubMed/EuropePMC 공개 초록 범위만 확인·인용."
+    scope_and_limitations: "워시드 아라비카 3개 배전도(라이트·미디엄·다크) × 9개 TDS/PE 조합 드립 커피 묘사분석."
+
+  - id: SRC-11
+    title: "Cold vs. Iced: Using Sensory Analysis to Test the Claim that Cold Brew is Sweeter and Less Acidic (25, Issue 19)"
+    authors_or_org: "Batali, M. E. (Specialty Coffee Association / UC Davis Coffee Center)"
+    publication: "25, Issue 19 (based on Batali, Lim, Liang, Yeager, Thompson, Han, Ristenpart, & Guinard, Foods 2022, 11(16), 2440)"
+    year: 2022
+    doi: "10.3390/foods11162440"
+    source_type: "official_research_summary"
+    tier: "tier1_research"
+    independent_group: "ucdavis_coldbrew_2022"
+    access_scope: "full_text"
+    url: "https://sca.coffee/sca-news/cold-vs-iced-using-sensory-analysis-to-test-the-claim-that-cold-brew-is-sweeter-and-less-acidic-73yf5"
+    redistribution_note: "SCA 공식 공개 기사(기반 논문 Foods 2022는 CC BY 4.0)."
+    scope_and_limitations: "3개 산지 × 3개 배전도(Agtron Gourmet 58/48/38) × 3개 추출온도(4/22/92°C) 침출식(종이필터, 2% TDS 희석, 냉각 제공), 훈련 패널 14명 묘사분석(선호도 미측정). 핫브루가 평형 추출수율이 더 높아 온도 단독 효과와 수율 효과가 일부 혼재할 가능성을 저자가 명시."
+
+  - id: SRC-12
+    title: "Cold Brew Coffee: Consumer Acceptability and Characterization Using the Check-All-That-Apply (CATA) Method"
+    authors_or_org: "Heo, J., Choi, K. S., Wang, S., Adhikari, K., & Lee, J."
+    publication: "Foods, 8(8), 344"
+    year: 2019
+    doi: "10.3390/foods8080344"
+    pmcid: "PMC6723667"
+    pmid: "31412606"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "pusan_coldbrew_cata_2019"
+    access_scope: "full_text"
+    url: "https://www.mdpi.com/2304-8158/8/8/344"
+    redistribution_note: "CC BY 4.0 (MDPI Open Access)."
+    scope_and_limitations: "한국 부산 지역 소비자 120명(19-25세 86%, 학생 다수, 8월 조사) 대상 차가운 블랙커피 13종(콜드브루·머신추출 냉각·RTD·커피전문점) CATA 및 기호도 평가."
+
+  - id: SRC-13
+    title: "Novel Insights into Milk Coffee Products: Component Interactions, Innovative Processing, and Healthier Product Features"
+    authors_or_org: "Li, Y., Zhao, D., Li, W., Yu, X., Zhang, X., Shi, J., Li, H., & Shi, Y."
+    publication: "Foods, 14(23), 4043"
+    year: 2025
+    doi: "10.3390/foods14234043"
+    pmcid: "PMC12691986"
+    pmid: "41375981"
+    source_type: "peer_reviewed_review"
+    tier: "tier1_research"
+    independent_group: "ynau_milk_coffee_2025"
+    access_scope: "full_text"
+    url: "https://www.mdpi.com/2304-8158/14/23/4043"
+    redistribution_note: "CC BY 4.0 (MDPI Open Access)."
+    scope_and_limitations: "우유·식물성 대체우유와 커피 간 성분 상호작용(단백질-폴리페놀, 지방-휘발성 향미, 떫은맛 윤활막 등)을 종합한 문헌 리뷰. 일부 수치는 RTD·가공 우유커피 연구 포함."
+
+  - id: SRC-14
+    title: "Effects of Roasting Level and Milk Addition on In Vivo Aroma Release and Perception of Coffee"
+    authors_or_org: "Cleve, N., Gonzalez-Estanol, K., Khomenko, I., Pedrotti, M., Cappellin, L., Biasioli, F., & Beauchamp, J."
+    publication: "Journal of Agricultural and Food Chemistry"
+    year: 2025
+    doi: "10.1021/acs.jafc.4c12852"
+    pmid: "40392949"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "fraunhofer_milk_2025"
+    access_scope: "abstract_only"
+    url: "https://pubmed.ncbi.nlm.nih.gov/40392949/"
+    redistribution_note: "출판사 저작권(ACS). PubMed/EuropePMC 공개 초록 범위만 확인·인용."
+    scope_and_limitations: "중배전·강배전 아라비카 커피에 우유 또는 귀리우유 30%(w/w) 첨가 조건에서의 생체 내(in vivo) 향 방출 및 TDS(시간별 우세 감각) 평가."
+
+  - id: SRC-15
+    title: "Mapping the Market: An Overview of Plant-Based Beverages' Sensory Attributes (25, Issue 19)"
+    authors_or_org: "Vaikma, H. (with introduction by Fernández-Alduenda, M., SCA)"
+    publication: "25, Issue 19 (based on Vaikma et al., Center of Food and Fermentation Technologies, Estonia)"
+    year: 2022
+    source_type: "official_research_summary"
+    tier: "tier1_research"
+    independent_group: "tftak_plantmilk_2022"
+    access_scope: "full_text"
+    url: "https://sca.coffee/sca-news/25/issue-19/mapping-the-market-an-overview-of-plant-based-beverages-sensory-attributes-5m2rt"
+    redistribution_note: "SCA 공식 공개 기사(열람 가능, 전문 복제 불가)."
+    scope_and_limitations: "에스토니아 시장 단일 원료 식물성 음료 90종(귀리·아몬드·두유·쌀 등)의 관능(RATA) 및 향기 분석. 커피와 혼합 전 원료 음료 자체의 특성에 초점."
+
+  - id: SRC-16
+    title: "Influence of serving temperature on flavour perception and release of Bourbon Caturra coffee"
+    authors_or_org: "Steen, I., Waehrens, S. S., Petersen, M. A., Münchow, M., & Bredie, W. L."
+    publication: "Food Chemistry"
+    year: 2017
+    doi: "10.1016/j.foodchem.2016.09.113"
+    pmid: "27765259"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "copenhagen_temp_2017"
+    access_scope: "abstract_only"
+    url: "https://pubmed.ncbi.nlm.nih.gov/27765259/"
+    redistribution_note: "출판사 저작권(Elsevier). PubMed/EuropePMC 공개 초록 범위만 확인·인용."
+    scope_and_limitations: "부르봉 카투라 품종, 31-62°C 6개 음용 온도 구간 비교. 냉장/얼음 온도(0-10°C)는 직접 측정 범위에 포함되지 않음."
+
+  - id: SRC-17
+    title: "Characterizing product temperature-dependent sensory perception of brewed coffee beverages: Descriptive sensory analysis"
+    authors_or_org: "Chapko, M. J., & Seo, H.-S."
+    publication: "Food Research International"
+    year: 2019
+    doi: "10.1016/j.foodres.2018.12.026"
+    pmid: "31108788"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "arkansas_temp_2019"
+    access_scope: "abstract_only"
+    url: "https://pubmed.ncbi.nlm.nih.gov/31108788/"
+    redistribution_note: "출판사 저작권(Elsevier). PubMed/EuropePMC 공개 초록 범위만 확인·인용."
+    scope_and_limitations: "에티오피아·케냐·콜롬비아 3종 커피, 70/55/40/25°C 4개 음용 온도, 훈련 패널 6명 대상."
+
+  - id: SRC-18
+    title: "Comparison of nine common coffee extraction methods: instrumental and sensory analysis"
+    authors_or_org: "Gloess, A. N., Schönbächler, B., Klopprogge, B., D'Ambrosio, L., Chatelain, K., Bongartz, A., Strittmatter, A., Rast, M., & Yeretzian, C."
+    publication: "European Food Research and Technology, 236(4), 607-627"
+    year: 2013
+    doi: "10.1007/s00217-013-1917-x"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "zhaw_methods_2013"
+    access_scope: "abstract_only"
+    url: "https://doi.org/10.1007/s00217-013-1917-x"
+    redistribution_note: "출판사 저작권(Springer). EuropePMC 공개 초록 및 SRC-11 내 인용 요약 범위만 확인·인용."
+    scope_and_limitations: "에스프레소 4종과 룽고·필터·프렌치프레스 등 5종의 기기 분석 및 관능 비교."
+
+  - id: SRC-19
+    title: "Impact of Water Composition on Coffee Sensory Properties: A Comprehensive Analysis"
+    authors_or_org: "Rune, C. J. B., Steen, I., Kjærgaard, E. R., Maroun, Z., Bredie, W. L. P., & Kjaergaard, H. G."
+    publication: "Journal of Food Science"
+    year: 2026
+    doi: "10.1111/1750-3841.71434"
+    pmcid: "PMC13579507"
+    pmid: "42746805"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "copenhagen_water_2026"
+    access_scope: "abstract_only"
+    url: "https://pubmed.ncbi.nlm.nih.gov/42746805/"
+    redistribution_note: "Open Access (Wiley/PMC). EuropePMC 공개 초록 범위 확인·인용."
+    scope_and_limitations: "콜롬비아 카찰루 커피 대상 물의 경도(Ca/Mg)와 알칼리도(중탄산염) 비교. 추출용수 기준 결과이며 아메리카노 희석수 적용 시 일반화 범위에 유의."
+
+  - id: SRC-20
+    title: "Validation of the Coffee Cuality™ Method for the Expert Assessment of Coffee Sensory Quality"
+    authors_or_org: "Guinard, J.-X., Lim, L. X., Elliott, B., & Cotter, A."
+    publication: "Foods, 15(4), 678"
+    year: 2026
+    doi: "10.3390/foods15040678"
+    pmcid: "PMC12938992"
+    pmid: "41750870"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "ucdavis_cuality_2026"
+    access_scope: "full_text"
+    url: "https://www.mdpi.com/2304-8158/15/4/678"
+    redistribution_note: "CC BY 4.0 (MDPI Open Access)."
+    scope_and_limitations: "커피 전문가 56명(커핑·드립·푸어오버·에스프레소)의 품질 평가 검증 연구. 전문가의 품질 감점 기준과 일반 소비자의 기호 차이를 구분하는 근거로 활용."
+
+  - id: SRC-21
+    title: "What is lost in translation: A cross-cultural study to compare the concept of nuttiness and its perception in soymilk among Korean, Chinese, and Western groups"
+    authors_or_org: "Kim, S.-H., Petard, N., & Hong, J.-H."
+    publication: "Food Research International, 106, 159-167"
+    year: 2018
+    doi: "10.1016/j.foodres.2017.12.002"
+    pmid: "29433296"
+    source_type: "peer_reviewed_paper"
+    tier: "tier1_research"
+    independent_group: "snu_nuttiness_2018"
+    access_scope: "abstract_only"
+    url: "https://pubmed.ncbi.nlm.nih.gov/29433296/"
+    redistribution_note: "출판사 저작권(Elsevier). PubMed/EuropePMC 공개 초록 범위만 확인·인용."
+    scope_and_limitations: "두유(soymilk) 모델 식품 대상 한국인(110명)·중국인(103명)·서구권(93명) 비교 연구. 커피 직접 실험 결과가 아니며, 한국어 '고소함'과 영어 'nuttiness'의 언어적·문화적 개념 차이를 검토하는 참고 근거로만 한정 활용."
+
+  - id: SRC-22
+    title: "RTD(Ready-to-drink) 콜드브루커피의 묘사분석 및 소비자 기호도 분석"
+    authors_or_org: "송영주"
+    publication: "세종대학교 대학원 석사학위논문"
+    year: 2018
+    source_type: "academic_thesis"
+    tier: "tier1_research"
+    independent_group: "sejong_coldbrew_2018"
+    access_scope: "abstract_only"
+    url: "https://www.dbpia.co.kr/journal/detail?nodeId=T14791049"
+    redistribution_note: "DBpia 유료 열람 원문. 공개 국문 초록에서 직접 확인되는 범위만 제한적으로 인용."
+    scope_and_limitations: "시판 RTD 콜드브루커피 8종 및 훈련 패널 9명(21개 묘사용어) 대상. 한국어 커피 묘사 어휘('고소한향', '구수한향', '구수한맛', '무게감', '목넘김', '잔존감')의 상관관계 참고용이며 전체 원두 커피에 그대로 일반화하지 않음."
+
+  - id: SRC-23
+    title: "What Do You Mean by 'Strong' Coffee?"
+    authors_or_org: "Wolff Coffee Roasters"
+    year: 2025
+    source_type: "expert_guide"
+    tier: "tier2_expert_guide"
+    independent_group: "wolff_roasters"
+    access_scope: "full_text"
+    url: "https://wolffcoffeeroasters.com.au/blogs/wolff-coffee-roasters-blog/what-do-you-mean-by-strong-coffee"
+    redistribution_note: "공개 웹 블로그(열람 전용, 원문 복제 불가)."
+    scope_and_limitations: "호주 스페셜티 로스터리의 경험적 상담 가이드. Tier 2 출처이므로 일반 지식 활용 시 독립 출처(SRC-04, SRC-08, SRC-18, SRC-24, SRC-25 등)와 교차 확인."
+
+  - id: SRC-24
+    title: "원두 추천 가이드 (산미 없는 원두·라떼용·핸드드립·디카페인)"
+    authors_or_org: "180커피로스터스"
+    year: 2026
+    source_type: "roastery_guide"
+    tier: "tier2_expert_guide"
+    independent_group: "roastery_180coffee"
+    access_scope: "full_text"
+    url: "https://www.180coffee.com/coffee-guide.html"
+    redistribution_note: "공개 웹 가이드(열람 전용, 원문 복제 불가)."
+    scope_and_limitations: "국내 스페셜티 로스터리의 자사 원두 선택 가이드. Tier 2 출처로서 독립 국내 로스터리 가이드(SRC-25, SRC-26) 및 Tier 1 연구와 교차 확인하여 활용."
+
+  - id: SRC-25
+    title: "원두 맛 FAQ (원두 선택부터 보관·배송까지)"
+    authors_or_org: "아이콩커피"
+    year: 2026
+    source_type: "roastery_faq"
+    tier: "tier2_expert_guide"
+    independent_group: "roastery_ikong"
+    access_scope: "full_text"
+    url: "https://ikongcoffee.com/article/%EC%9B%90%EB%91%90-%EB%A7%9B-faq/7/24143/"
+    redistribution_note: "공개 웹 FAQ(열람 전용, 원문 복제 불가)."
+    scope_and_limitations: "국내 로스터리의 소비자 FAQ. Tier 2 출처로서 타 독립 출처(SRC-01, SRC-03, SRC-24, SRC-26, SRC-27)와 교차 확인하여 활용."
+
+  - id: SRC-26
+    title: "[BASIC] 라떼의, 라떼에 의한, 라떼를 위한 커피 블렌드"
+    authors_or_org: "언더프레셔 (Under Pressure)"
+    year: 2022
+    source_type: "roastery_guide"
+    tier: "tier2_expert_guide"
+    independent_group: "roastery_underpressure"
+    access_scope: "full_text"
+    url: "https://www.underpressure.co.kr/coffeeguide/?bmode=view&idx=12985727"
+    redistribution_note: "공개 웹 가이드(열람 전용, 원문 복제 불가)."
+    scope_and_limitations: "국내 스페셜티 로스터리의 라떼 블렌드 설계 가이드. Tier 2 출처로서 SRC-13, SRC-14, SRC-24, SRC-25 등과 교차 확인하여 활용."
+
+  - id: SRC-27
+    title: "#008 WHITE BLEND 상품 상세 및 공통 원두 안내"
+    authors_or_org: "올웨이즈어거스트제작소 (Always Au8ust)"
+    year: 2026
+    source_type: "product_curation_and_notice"
+    tier: "tier3_product_case"
+    independent_group: "roastery_alwaysaugust"
+    access_scope: "full_text"
+    url: "https://alwaysau8ust.co.kr/product/detail.html?cate_no=1&display_group=3&product_no=75"
+    redistribution_note: "공개 상품 페이지(열람 전용, 원문 복제 불가)."
+    scope_and_limitations: "개별 상품 큐레이션(#008 WHITE BLEND)은 일반 지식으로 확대하지 않고 라떼용 산미 블렌드의 구체적 반례 사례로만 사용. 공통 원두 안내의 '플레이버 노트 ≠ 향료·첨가물' 문구만 SRC-03·SRC-25와 교차 확인 보조로 참조."
