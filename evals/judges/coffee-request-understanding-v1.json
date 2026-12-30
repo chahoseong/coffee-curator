@@ -1,0 +1,22 @@
+{
+  "model": "deepseek-v4-flash",
+  "reasoning_effort": "low",
+  "temperature": 0,
+  "max_tokens": 8192,
+  "completeness": {
+    "input_fields": [
+      "claims",
+      "required"
+    ],
+    "instructions": "required ID별로 claims에 담긴 의미를 평가하라. required는 평가 기준이며 충족 여부의 근거는 오직 claims에서 찾아라. 표현이 달라도 의미가 같으면 1, 누락되거나 왜곡되면 0이다. 조건의 강도와 범위도 의미의 일부다. 선호를 필수로 바꾸거나 일부에 대한 기피를 전면 배제로 바꾸는 등 조건을 강화하거나 완화하면 원래 조건을 포함하더라도 0이다. 무관한 추가 주장은 충실성에 영향 없음."
+  },
+  "validity": {
+    "input_fields": [
+      "query",
+      "claims",
+      "knowledge"
+    ],
+    "instructions": "claims ID별로 독립 판정. 누락은 감점하지 않는다. ID를 인용해도 추론이 부당하면 0. 근거 부족이나 모순은 0. 일반 경향과 개인의 확정적 선호를 구별하라."
+  },
+  "template": "커피 요청 이해 평가. {rubric} {instructions} JSON {\"rows\":[{\"id\":1,\"verdict\":1,\"reason\":\"짧은 판정 근거\"}]} 형식. 대상 ID마다 한 행씩 빠짐없이 답하라. 충족이면 1, 아니면 0. 데이터:\n{data}"
+}
