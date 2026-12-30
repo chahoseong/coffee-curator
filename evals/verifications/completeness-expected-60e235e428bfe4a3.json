@@ -1,0 +1,19 @@
+{
+  "purpose": "judge_verification_only",
+  "experiment_id": "60e235e428bfe4a3",
+  "experiment_name": "request-understanding-baseline-v1-paced",
+  "system_model": "exaone-4.0-32b",
+  "excluded_items": ["U001"],
+  "note": "사전에 확정한 기존 실험(60e235e428bfe4a3) 실제 출력에 한정된 충실성 Judge 검증용 기대 판정. 평가 대상 시스템이나 Judge 프롬프트에 전달하지 않는다.",
+  "expected_verdicts": {
+    "U002": [1, 0, 1, 1],
+    "U003": [1, 1, 1, 0],
+    "U004": [1, 1, 0, 0],
+    "U005": [1, 1, 1, 1],
+    "U006": [1, 1, 1, 1],
+    "U007": [1, 1, 1, 0],
+    "U008": [0, 1, 1, 1],
+    "U009": [1, 1, 1, 0],
+    "U010": [1, 1, 1]
+  }
+}

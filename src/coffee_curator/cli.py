@@ -92,6 +92,46 @@ def _parser() -> argparse.ArgumentParser:
         "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
     )
 
+    understand_parser = commands.add_parser(
+        "understand",
+        help="Interpret a user's coffee request using shared coffee domain knowledge.",
+    )
+    understand_parser.add_argument(
+        "query", help="Natural language coffee bean request to interpret."
+    )
+    understand_parser.add_argument(
+        "--model",
+        default=None,
+        help="Understanding LLM model ID on Open AI Service Hub (default: HUB_UNDERSTANDING_MODEL or HUB_CHAT_MODEL).",
+    )
+    understand_parser.add_argument(
+        "--reasoning-effort",
+        choices=("low", "medium", "high", "none"),
+        default=None,
+        help="Optional reasoning effort passed to the understanding model.",
+    )
+    understand_parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=4096,
+        help="Maximum completion tokens for request understanding (default: 4096).",
+    )
+    understand_parser.add_argument(
+        "--knowledge-dir",
+        type=Path,
+        default=Path("knowledge/coffee"),
+        help="Coffee domain knowledge directory (default: knowledge/coffee).",
+    )
+    understand_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="Print structured JSON output instead of human-readable text.",
+    )
+    understand_parser.add_argument(
+        "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
+    )
+
     dataset_parser = commands.add_parser(
         "dataset", help="Manage evaluation datasets in Langfuse."
     )
@@ -204,6 +244,118 @@ def _parser() -> argparse.ArgumentParser:
         help="Optional limit on experiment items to evaluate.",
     )
     eval_answers_parser.add_argument(
+        "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
+    )
+
+    eval_understanding_parser = commands.add_parser(
+        "evaluate-understanding",
+        help="Run user request understanding evaluation (Completeness & Validity) in Langfuse.",
+    )
+    eval_understanding_parser.add_argument(
+        "--dataset",
+        type=Path,
+        default=Path("evals/datasets/coffee-request-understanding-v1.json"),
+        help="Request understanding evaluation dataset JSON path.",
+    )
+    eval_understanding_parser.add_argument(
+        "--judge-config",
+        type=Path,
+        default=Path("evals/judges/coffee-request-understanding-v1.json"),
+        help="Judge configuration JSON path.",
+    )
+    eval_understanding_parser.add_argument(
+        "--knowledge-dir",
+        type=Path,
+        default=Path("knowledge/coffee"),
+        help="Shared coffee domain knowledge directory (default: knowledge/coffee).",
+    )
+    eval_understanding_parser.add_argument(
+        "--name",
+        default="request-understanding-baseline",
+        help="Experiment name shown in Langfuse.",
+    )
+    eval_understanding_parser.add_argument(
+        "--run-name",
+        default=None,
+        help="Optional exact experiment run name in Langfuse.",
+    )
+    eval_understanding_parser.add_argument(
+        "--description",
+        default=None,
+        help="Optional description for the experiment run.",
+    )
+    eval_understanding_parser.add_argument(
+        "--model",
+        default=None,
+        help="Understanding LLM model ID (default: HUB_UNDERSTANDING_MODEL or HUB_CHAT_MODEL).",
+    )
+    eval_understanding_parser.add_argument(
+        "--reasoning-effort",
+        choices=("low", "medium", "high", "none"),
+        default=None,
+        help="Optional reasoning effort passed to the understanding model.",
+    )
+    eval_understanding_parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=4096,
+        help="Maximum completion tokens for the understanding model (default: 4096).",
+    )
+    eval_understanding_parser.add_argument(
+        "--request-delay",
+        type=float,
+        default=6.0,
+        help="Minimum start-to-start delay in seconds shared across Hub calls (default: 6.0 for 10 RPM).",
+    )
+    eval_understanding_parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional limit on dataset items to evaluate.",
+    )
+    eval_understanding_parser.add_argument(
+        "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
+    )
+
+    reeval_comp_parser = commands.add_parser(
+        "reevaluate-completeness",
+        help="Re-evaluate Completeness on saved request-understanding outputs in Langfuse.",
+    )
+    reeval_comp_parser.add_argument(
+        "--experiment-id",
+        required=True,
+        help="Existing Langfuse Experiment ID whose saved system outputs will be reused.",
+    )
+    reeval_comp_parser.add_argument(
+        "--dataset",
+        type=Path,
+        default=Path("evals/datasets/coffee-request-understanding-v2.json"),
+        help="Evaluation dataset JSON path (default: v2).",
+    )
+    reeval_comp_parser.add_argument(
+        "--judge-config",
+        type=Path,
+        default=Path("evals/judges/coffee-request-understanding-v2.json"),
+        help="Judge configuration JSON path (default: v2).",
+    )
+    reeval_comp_parser.add_argument(
+        "--eval-label",
+        default=None,
+        help="Optional score suffix label (default: <dataset_version>-<eval_run_id>).",
+    )
+    reeval_comp_parser.add_argument(
+        "--request-delay",
+        type=float,
+        default=6.0,
+        help="Minimum start-to-start delay in seconds between Hub calls (default: 6.0).",
+    )
+    reeval_comp_parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional limit on experiment items to process.",
+    )
+    reeval_comp_parser.add_argument(
         "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
     )
 
@@ -398,6 +550,14 @@ def _format_score(value: float | None) -> str:
     return "N/A" if value is None else f"{value:.4f}"
 
 
+def _is_understanding_dataset_file(path: Path) -> bool:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except OSError, UnicodeDecodeError, json.JSONDecodeError:
+        return False
+    return isinstance(payload, dict) and "knowledge_commit" in payload
+
+
 def _run_dataset_sync(path: Path) -> int:
     from .evaluation.adapters.langfuse import (
         connect_langfuse,
@@ -406,23 +566,47 @@ def _run_dataset_sync(path: Path) -> int:
     )
     from .evaluation.dataset import load_dataset
     from .evaluation.models import EvaluationError
+    from .evaluation.understanding.dataset import (
+        load_understanding_dataset,
+        sync_understanding_dataset,
+    )
+    from .knowledge import KnowledgeError, load_knowledge
 
     logger = logging.getLogger("coffee_curator.evaluation")
     with bind_run_id(uuid4().hex):
         try:
+            if _is_understanding_dataset_file(path):
+                knowledge = load_knowledge()
+                u_dataset = load_understanding_dataset(path, knowledge=knowledge)
+                client, _ = connect_langfuse()
+                try:
+                    u_summary = sync_understanding_dataset(client, u_dataset)
+                finally:
+                    safe_shutdown(client)
+                print(
+                    f"Dataset: {u_summary.dataset_name} "
+                    f"(version: {u_summary.dataset_version})"
+                )
+                print(f"Knowledge Commit: {u_summary.knowledge_commit}")
+                print(f"SHA-256: {u_summary.content_sha256[:12]}")
+                print(f"Items: {u_summary.total_items} total")
+                return 0
+
             dataset = load_dataset(path)
             client, _ = connect_langfuse()
             try:
                 summary = sync_dataset(client, dataset)
             finally:
                 safe_shutdown(client)
-        except EvaluationError as error:
+        except (EvaluationError, KnowledgeError) as error:
+            stage = getattr(error, "stage", "load_knowledge")
+            kind = getattr(error, "kind", "data")
             logger.error(
                 "dataset_sync_failed",
                 extra={
                     "context": {
-                        "stage": error.stage,
-                        "kind": error.kind,
+                        "stage": stage,
+                        "kind": kind,
                         "reason": error.reason,
                         "detail": error.detail,
                     }
@@ -430,10 +614,10 @@ def _run_dataset_sync(path: Path) -> int:
             )
             detail = f" ({error.detail})" if error.detail else ""
             print(
-                f"Dataset sync failed at {error.stage}: {error.reason}{detail}",
+                f"Dataset sync failed at {stage}: {error.reason}{detail}",
                 file=sys.stderr,
             )
-            return 2 if error.kind == "input" else 1
+            return 2 if kind == "input" else 1
 
     print(f"Dataset: {summary.dataset_name} (version: {summary.dataset_version})")
     print(f"Snapshot ID: {summary.snapshot_id}")
@@ -444,6 +628,295 @@ def _run_dataset_sync(path: Path) -> int:
     )
     print(f"Active reference links: {summary.active_reference_count}")
     return 0
+
+
+def _run_understand(args: argparse.Namespace) -> int:
+    from .knowledge import KnowledgeError, load_knowledge
+    from .understanding.adapters.openai_service_hub import (
+        OpenAIServiceHub as UnderstandingHub,
+    )
+    from .understanding.models import UnderstandingError
+    from .understanding.service import understand_request
+
+    logger = logging.getLogger("coffee_curator.understanding")
+    with bind_run_id(uuid4().hex):
+        try:
+            if not args.query.strip():
+                raise UnderstandingError("input", "empty_query", kind="input")
+            knowledge = load_knowledge(args.knowledge_dir)
+            with UnderstandingHub.from_environment(
+                model=args.model,
+                max_tokens=args.max_tokens,
+                reasoning_effort=args.reasoning_effort,
+            ) as hub:
+                result = understand_request(args.query, hub, knowledge)
+        except (UnderstandingError, KnowledgeError) as error:
+            stage = getattr(error, "stage", "load_knowledge")
+            kind = getattr(error, "kind", "data")
+            status = getattr(error, "status", None)
+            logger.error(
+                "understand_failed",
+                extra={
+                    "context": {
+                        "stage": stage,
+                        "kind": kind,
+                        "reason": error.reason,
+                        "detail": error.detail,
+                        "status": status,
+                    }
+                },
+            )
+            detail = f" ({error.detail})" if error.detail else ""
+            print(
+                f"Understand failed at {stage}: {error.reason}{detail}",
+                file=sys.stderr,
+            )
+            return 2 if kind == "input" else 1
+
+    if args.as_json:
+        print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+        return 0
+
+    print(f"Model: {result.model_name}")
+    cited = ", ".join(result.cited_knowledge_ids) if result.cited_knowledge_ids else "-"
+    print(f"Cited Knowledge: {cited}")
+    if result.unknown_knowledge_ids:
+        print(f"Unknown Knowledge IDs: {', '.join(result.unknown_knowledge_ids)}")
+
+    sections = (
+        ("명시된 내용 (explicit)", result.explicit_claims),
+        ("도메인 지식 기반 해석 (inferred)", result.inferred_claims),
+        ("부족한 정보 / 판단 보류 (uncertain)", result.uncertain_claims),
+    )
+    for title, claims in sections:
+        if not claims:
+            continue
+        print()
+        print(f"[{title}]")
+        for claim in claims:
+            tags: list[str] = [claim.aspect]
+            if claim.missing_info_cause:
+                tags.append(f"cause={claim.missing_info_cause}")
+            if claim.knowledge_ids:
+                tags.append(f"knowledge={','.join(claim.knowledge_ids)}")
+            print(f"  {claim.id}. {claim.statement} ({'; '.join(tags)})")
+            print(f"     근거: {claim.reasoning}")
+    return 0
+
+
+def _format_usage(prompt: int | None, completion: int | None, total: int | None) -> str:
+    if prompt is None and completion is None and total is None:
+        return "unavailable"
+    return f"prompt={prompt}, completion={completion}, total={total}"
+
+
+def _run_evaluate_understanding(args: argparse.Namespace) -> int:
+    from .evaluation.adapters.langfuse import connect_langfuse, safe_shutdown
+    from .evaluation.models import EvaluationError
+    from .evaluation.understanding.dataset import (
+        load_judge_config,
+        load_understanding_dataset,
+    )
+    from .evaluation.understanding.judge import OpenAIServiceHubUnderstandingJudge
+    from .evaluation.understanding.models import UnderstandingItemOutcome
+    from .evaluation.understanding.runner import run_understanding_evaluation
+    from .knowledge import KnowledgeError, load_knowledge
+    from .understanding.adapters.openai_service_hub import (
+        OpenAIServiceHub as UnderstandingHub,
+    )
+    from .understanding.adapters.openai_service_hub import RequestPacer
+    from .understanding.models import UnderstandingError
+
+    logger = logging.getLogger("coffee_curator.evaluation")
+
+    def _print_progress(
+        done: int, total: int, outcome: UnderstandingItemOutcome
+    ) -> None:
+        if outcome.system_status != "ok":
+            print(
+                f"[{done}/{total}] {outcome.question_id}: system_failed "
+                f"(stage={outcome.system_error_stage}, reason={outcome.system_error_reason})",
+                flush=True,
+            )
+            return
+        claim_count = len(outcome.understanding.claims) if outcome.understanding else 0
+        comp = outcome.completeness
+        val = outcome.validity
+        comp_str = (
+            f"{comp.score:.4f} ({sum(v.verdict for v in comp.verdicts)}/{comp.expected_count})"
+            if comp and comp.status == "scored" and comp.score is not None
+            else (comp.status if comp else "none")
+        )
+        val_str = (
+            f"{val.score:.4f} ({sum(v.verdict for v in val.verdicts)}/{val.expected_count})"
+            if val and val.status == "scored" and val.score is not None
+            else (val.status if val else "none")
+        )
+        print(
+            f"[{done}/{total}] {outcome.question_id}: ok "
+            f"(claims={claim_count}, completeness={comp_str}, validity={val_str})",
+            flush=True,
+        )
+
+    with bind_run_id(uuid4().hex):
+        try:
+            knowledge = load_knowledge(args.knowledge_dir)
+            dataset = load_understanding_dataset(args.dataset, knowledge=knowledge)
+            judge_config = load_judge_config(args.judge_config)
+            if args.request_delay < 0:
+                raise EvaluationError(
+                    "configure", "invalid_request_delay", kind="input"
+                )
+            shared_pacer = RequestPacer(args.request_delay)
+            with (
+                UnderstandingHub.from_environment(
+                    model=args.model,
+                    max_tokens=args.max_tokens,
+                    reasoning_effort=args.reasoning_effort,
+                    pacer=shared_pacer,
+                ) as understanding_hub,
+                OpenAIServiceHubUnderstandingJudge.from_environment(
+                    judge_config,
+                    pacer=shared_pacer,
+                ) as judge,
+            ):
+                client, app_version = connect_langfuse()
+                try:
+                    summary = run_understanding_evaluation(
+                        dataset,
+                        knowledge=knowledge,
+                        client=client,
+                        model=understanding_hub,
+                        judge=judge,
+                        version=app_version,
+                        experiment_name=args.name,
+                        run_name=args.run_name,
+                        description=args.description,
+                        limit=args.limit,
+                        on_progress=_print_progress,
+                    )
+                finally:
+                    safe_shutdown(client)
+        except (EvaluationError, UnderstandingError, KnowledgeError) as error:
+            stage = getattr(error, "stage", "load_knowledge")
+            kind = getattr(error, "kind", "data")
+            status = getattr(error, "status", None)
+            logger.error(
+                "evaluate_understanding_aborted",
+                extra={
+                    "context": {
+                        "stage": stage,
+                        "kind": kind,
+                        "reason": error.reason,
+                        "detail": error.detail,
+                        "status": status,
+                    }
+                },
+            )
+            detail = f" ({error.detail})" if error.detail else ""
+            print(
+                f"Evaluate understanding failed at {stage}: {error.reason}{detail}",
+                file=sys.stderr,
+            )
+            return 2 if kind == "input" else 1
+
+    print()
+    print(f"Experiment: {summary.experiment_name} ({summary.run_name})")
+    if summary.experiment_id:
+        print(f"Experiment ID: {summary.experiment_id}")
+    print(
+        f"Dataset: {summary.dataset_name} "
+        f"(sha256={summary.dataset_sha256[:12]}, knowledge={summary.knowledge_sha256[:12]})"
+    )
+    print(
+        f"Config: system={summary.understanding_model}, judge={summary.judge_model} "
+        f"(effort={summary.judge_reasoning_effort}, temp={summary.judge_temperature}, "
+        f"max_tokens={summary.judge_max_tokens}), commit={summary.git_commit}"
+    )
+    print(
+        f"Items: target={summary.target_count}, "
+        f"system_ok={summary.system_succeeded_count}, "
+        f"system_failed={summary.system_failed_count}"
+    )
+    print("Scores:")
+    print(
+        f"  Completeness (Macro): {_format_score(summary.completeness_macro)} "
+        f"(valid={summary.completeness_valid_count}/{summary.target_count}, "
+        f"failed={summary.completeness_failed_count})"
+    )
+    print(
+        f"  Validity (Macro):     {_format_score(summary.validity_macro)} "
+        f"(valid={summary.validity_valid_count}/{summary.target_count}, "
+        f"unscoreable={summary.validity_unscoreable_count}, "
+        f"failed={summary.validity_failed_count})"
+    )
+    print(
+        f"Calls: understanding={summary.understanding_llm_calls}, "
+        f"completeness={summary.completeness_llm_calls}, "
+        f"validity={summary.validity_llm_calls} "
+        f"in {summary.duration_seconds:.1f}s"
+    )
+    print(
+        "Token Usage (understanding): "
+        + _format_usage(
+            summary.understanding_usage.prompt_tokens,
+            summary.understanding_usage.completion_tokens,
+            summary.understanding_usage.total_tokens,
+        )
+    )
+    print(
+        "Token Usage (judge):         "
+        + _format_usage(
+            summary.judge_usage.prompt_tokens,
+            summary.judge_usage.completion_tokens,
+            summary.judge_usage.total_tokens,
+        )
+    )
+    if summary.experiment_url:
+        print(f"Langfuse URL: {summary.experiment_url}")
+
+    issues = [
+        o
+        for o in summary.outcomes
+        if o.system_status != "ok"
+        or (o.completeness is not None and o.completeness.status != "scored")
+        or (o.validity is not None and o.validity.status != "scored")
+    ]
+    if issues:
+        print("Issues:", file=sys.stderr)
+        for item in issues:
+            if item.system_status != "ok":
+                print(
+                    f"  {item.question_id}: system_failed "
+                    f"stage={item.system_error_stage} reason={item.system_error_reason} "
+                    f"trace_id={item.trace_id}",
+                    file=sys.stderr,
+                )
+            if item.completeness and item.completeness.status != "scored":
+                print(
+                    f"  {item.question_id}: completeness={item.completeness.status} "
+                    f"stage={item.completeness.error_stage} "
+                    f"reason={item.completeness.error_reason} "
+                    f"detail={item.completeness.detail} trace_id={item.trace_id}",
+                    file=sys.stderr,
+                )
+            if item.validity and item.validity.status != "scored":
+                print(
+                    f"  {item.question_id}: validity={item.validity.status} "
+                    f"stage={item.validity.error_stage} "
+                    f"reason={item.validity.error_reason} "
+                    f"detail={item.validity.detail} trace_id={item.trace_id}",
+                    file=sys.stderr,
+                )
+    return (
+        0
+        if (
+            summary.system_failed_count == 0
+            and summary.completeness_failed_count == 0
+            and summary.validity_failed_count == 0
+        )
+        else 1
+    )
 
 
 def _run_evaluate(args: argparse.Namespace) -> int:
@@ -750,6 +1223,162 @@ def _run_evaluate_answers(args: argparse.Namespace) -> int:
     )
 
 
+def _run_reevaluate_completeness(args: argparse.Namespace) -> int:
+    from .evaluation.adapters.langfuse import connect_langfuse, safe_shutdown
+    from .evaluation.models import EvaluationError
+    from .evaluation.understanding.dataset import (
+        load_judge_config,
+        load_understanding_dataset,
+    )
+    from .evaluation.understanding.judge import OpenAIServiceHubUnderstandingJudge
+    from .evaluation.understanding.reevaluate import (
+        CompletenessReevalItemOutcome,
+        reevaluate_experiment_completeness,
+    )
+    from .knowledge import KnowledgeError, load_knowledge
+
+    logger = logging.getLogger("coffee_curator.evaluation")
+
+    def _print_progress(
+        done: int, total: int, outcome: CompletenessReevalItemOutcome
+    ) -> None:
+        if outcome.status == "skipped_system_failed":
+            print(
+                f"[{done}/{total}] {outcome.question_id}: skipped (system_failed in source experiment)",
+                flush=True,
+            )
+            return
+        res = outcome.result
+        rec_suffix = "" if outcome.recorded else " [RECORD_FAILED]"
+        if outcome.status == "scored" and res is not None and res.score is not None:
+            sat = sum(v.verdict for v in res.verdicts)
+            print(
+                f"[{done}/{total}] {outcome.question_id}: completeness={res.score:.4f} "
+                f"({sat}/{res.expected_count}, claims={outcome.claim_count}, calls={res.llm_calls}){rec_suffix}",
+                flush=True,
+            )
+        else:
+            stage = res.error_stage if res is not None else "reevaluate"
+            reason = res.error_reason if res is not None else outcome.status
+            print(
+                f"[{done}/{total}] {outcome.question_id}: {outcome.status} "
+                f"(stage={stage}, reason={reason}){rec_suffix}",
+                flush=True,
+            )
+
+    with bind_run_id(uuid4().hex):
+        try:
+            knowledge = load_knowledge()
+            dataset = load_understanding_dataset(args.dataset, knowledge=knowledge)
+            judge_config = load_judge_config(args.judge_config)
+            with OpenAIServiceHubUnderstandingJudge.from_environment(
+                judge_config,
+                request_delay_seconds=args.request_delay,
+            ) as judge:
+                client, _ = connect_langfuse()
+                try:
+                    summary = reevaluate_experiment_completeness(
+                        args.experiment_id,
+                        dataset=dataset,
+                        client=client,
+                        judge=judge,
+                        eval_label=args.eval_label,
+                        limit=args.limit,
+                        on_progress=_print_progress,
+                    )
+                finally:
+                    safe_shutdown(client)
+        except (EvaluationError, KnowledgeError) as error:
+            stage = getattr(error, "stage", "load_knowledge")
+            kind = getattr(error, "kind", "data")
+            logger.error(
+                "reevaluate_completeness_aborted",
+                extra={
+                    "context": {
+                        "stage": stage,
+                        "kind": kind,
+                        "reason": error.reason,
+                        "detail": error.detail,
+                    }
+                },
+            )
+            detail = f" ({error.detail})" if error.detail else ""
+            print(
+                f"Reevaluate completeness failed at {stage}: {error.reason}{detail}",
+                file=sys.stderr,
+            )
+            return 2 if kind == "input" else 1
+
+    print()
+    print(f"Eval Run ID: {summary.eval_run_id}")
+    print(f"Evaluated At: {summary.evaluated_at}")
+    print(
+        f"Source Experiment: {summary.source_experiment_name} ({summary.source_experiment_id})"
+    )
+    print(
+        f"Dataset: {summary.dataset_name} "
+        f"(version={summary.dataset_version}, sha256={summary.dataset_sha256[:12]})"
+    )
+    print(
+        f"Judge: {summary.judge_model} (effort={summary.judge_reasoning_effort}, "
+        f"temp={summary.judge_temperature}, max_tokens={summary.judge_max_tokens}, "
+        f"config_sha256={summary.judge_config_sha256[:12]})"
+    )
+    print(f"Scores: item={summary.item_score_name}, run={summary.run_score_name}")
+    print(
+        f"Items: experiment_total={summary.total_experiment_items}, "
+        f"target={summary.target_count}, skipped_system_failed={summary.skipped_system_failed_count}, "
+        f"valid={summary.valid_count}, failed={summary.failed_count}, "
+        f"unscoreable={summary.unscoreable_count}, record_errors={summary.record_error_count}"
+    )
+    print(
+        f"Completeness (Macro): {_format_score(summary.completeness_macro)} "
+        f"(valid={summary.valid_count}/{summary.target_count})"
+    )
+    if summary.run_score_published:
+        print(f"Aggregate Published: yes ({summary.run_score_name})")
+    else:
+        print(f"Aggregate Published: no ({summary.run_score_withheld_reason})")
+    print(f"Calls: {summary.llm_calls} judge calls in {summary.duration_seconds:.1f}s")
+    print(
+        "Token Usage (judge): "
+        + _format_usage(
+            summary.usage.prompt_tokens,
+            summary.usage.completion_tokens,
+            summary.usage.total_tokens,
+        )
+    )
+    if summary.experiment_url:
+        print(f"Langfuse URL: {summary.experiment_url}")
+
+    problems = [
+        o
+        for o in summary.outcomes
+        if o.status in ("failed", "missing_dataset_item", "unscoreable")
+        or (o.status != "skipped_system_failed" and not o.recorded)
+    ]
+    if problems:
+        print("Issues:", file=sys.stderr)
+        for item in problems:
+            res = item.result
+            print(
+                f"  {item.question_id}: status={item.status} "
+                f"stage={res.error_stage if res else None} "
+                f"reason={res.error_reason if res else None} "
+                f"recorded={item.recorded} trace_id={item.trace_id}",
+                file=sys.stderr,
+            )
+    return (
+        0
+        if (
+            summary.failed_count == 0
+            and summary.unscoreable_count == 0
+            and summary.record_error_count == 0
+        )
+        else 1
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     root: Path = getattr(args, "snapshot_root", snapshots.DEFAULT_ROOT)
@@ -771,6 +1400,12 @@ def main(argv: list[str] | None = None) -> int:
             return _run_evaluate(args)
         if args.command == "evaluate-answers":
             return _run_evaluate_answers(args)
+        if args.command == "evaluate-understanding":
+            return _run_evaluate_understanding(args)
+        if args.command == "reevaluate-completeness":
+            return _run_reevaluate_completeness(args)
+        if args.command == "understand":
+            return _run_understand(args)
         if args.command == "ask":
             return _run_ask(args.query)
         if args.command == "index":
