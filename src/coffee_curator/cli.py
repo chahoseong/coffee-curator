@@ -92,6 +92,63 @@ def _parser() -> argparse.ArgumentParser:
         "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
     )
 
+    curate_parser = commands.add_parser(
+        "curate",
+        help="Recommend coffee beans via Curatorial Mediation RAG.",
+    )
+    curate_parser.add_argument(
+        "query", help="Natural language coffee bean recommendation request."
+    )
+    curate_parser.add_argument(
+        "--model",
+        default=None,
+        help="Chat model ID on Open AI Service Hub (default: HUB_CHAT_MODEL).",
+    )
+    curate_parser.add_argument(
+        "--understanding-model",
+        default=None,
+        help="Optional separate model ID for Stage 1 request understanding (default: --model or HUB_CHAT_MODEL).",
+    )
+    curate_parser.add_argument(
+        "--reasoning-effort",
+        choices=("low", "medium", "high", "none"),
+        default=None,
+        help="Optional reasoning effort passed to chat models.",
+    )
+    curate_parser.add_argument(
+        "--max-tokens",
+        type=int,
+        default=8192,
+        help="Maximum completion tokens for planning and mediation calls (default: 8192).",
+    )
+    curate_parser.add_argument(
+        "--top-k",
+        type=int,
+        default=8,
+        help="Maximum number of merged retrieval candidates passed to mediation (default: 8).",
+    )
+    curate_parser.add_argument(
+        "--request-delay",
+        type=float,
+        default=6.0,
+        help="Minimum start-to-start delay in seconds shared across Hub calls (default: 6.0 for 10 RPM).",
+    )
+    curate_parser.add_argument(
+        "--knowledge-dir",
+        type=Path,
+        default=Path("knowledge/coffee"),
+        help="Shared coffee domain knowledge directory (default: knowledge/coffee).",
+    )
+    curate_parser.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="Print structured Curatorial Mediation JSON output instead of plain text.",
+    )
+    curate_parser.add_argument(
+        "--log-level", choices=("WARNING", "INFO", "DEBUG"), default="WARNING"
+    )
+
     understand_parser = commands.add_parser(
         "understand",
         help="Interpret a user's coffee request using shared coffee domain knowledge.",
@@ -102,7 +159,7 @@ def _parser() -> argparse.ArgumentParser:
     understand_parser.add_argument(
         "--model",
         default=None,
-        help="Understanding LLM model ID on Open AI Service Hub (default: HUB_UNDERSTANDING_MODEL or HUB_CHAT_MODEL).",
+        help="Understanding LLM model ID on Open AI Service Hub (default: HUB_CHAT_MODEL).",
     )
     understand_parser.add_argument(
         "--reasoning-effort",
@@ -287,7 +344,7 @@ def _parser() -> argparse.ArgumentParser:
     eval_understanding_parser.add_argument(
         "--model",
         default=None,
-        help="Understanding LLM model ID (default: HUB_UNDERSTANDING_MODEL or HUB_CHAT_MODEL).",
+        help="Understanding LLM model ID (default: HUB_CHAT_MODEL).",
     )
     eval_understanding_parser.add_argument(
         "--reasoning-effort",
@@ -541,6 +598,118 @@ def _run_ask(query: str) -> int:
             )
             print(f"Ask failed at {error.stage}: {error.reason}", file=sys.stderr)
             return 2 if error.kind == "input" else 1
+
+    print(result.answer)
+    return 0
+
+
+def _run_curate(args: argparse.Namespace) -> int:
+    from .knowledge import KnowledgeError, load_knowledge
+    from .recommendation.mediation.adapters.hybrid_retriever import (
+        PostgresWeaviateHybridRetriever,
+    )
+    from .recommendation.mediation.adapters.langfuse import MediationLangfuseTracer
+    from .recommendation.mediation.adapters.openai_service_hub import (
+        OpenAIServiceHub as MediationHub,
+    )
+    from .recommendation.mediation.models import MediationError
+    from .recommendation.mediation.service import (
+        DomainRequestUnderstander,
+        LLMCuratorialMediator,
+        LLMRetrievalPlanner,
+    )
+    from .understanding.adapters.openai_service_hub import (
+        OpenAIServiceHub as UnderstandingHub,
+    )
+    from .understanding.adapters.openai_service_hub import RequestPacer
+    from .understanding.models import UnderstandingError
+
+    logger = logging.getLogger("coffee_curator.recommendation.mediation")
+    fallback_run_id = uuid4().hex
+    trace_id: str | None = None
+    with bind_run_id(fallback_run_id):
+        try:
+            if not args.query.strip():
+                raise MediationError("input", "empty_query", kind="input")
+            if args.top_k < 1:
+                raise MediationError("input", "invalid_top_k", kind="input")
+            if args.request_delay < 0:
+                raise MediationError("input", "invalid_request_delay", kind="input")
+
+            knowledge = load_knowledge(args.knowledge_dir)
+            shared_pacer = RequestPacer(args.request_delay)
+            understanding_model_arg = args.understanding_model or args.model
+            with (
+                UnderstandingHub.from_environment(
+                    model=understanding_model_arg,
+                    max_tokens=4096,
+                    reasoning_effort=args.reasoning_effort,
+                    pacer=shared_pacer,
+                ) as understanding_hub,
+                MediationHub.from_environment(
+                    model=args.model,
+                    max_tokens=args.max_tokens,
+                    reasoning_effort=args.reasoning_effort,
+                    pacer=shared_pacer,
+                ) as mediation_hub,
+            ):
+                vector_retriever = WeaviateRetriever.from_environment()
+                understander = DomainRequestUnderstander(understanding_hub, knowledge)
+                planner = LLMRetrievalPlanner(mediation_hub)
+                hybrid_retriever = PostgresWeaviateHybridRetriever(
+                    mediation_hub, vector_retriever
+                )
+                mediator = LLMCuratorialMediator(mediation_hub)
+                with MediationLangfuseTracer.from_environment(
+                    understanding_model=understanding_hub.model_name,
+                    mediation_model=mediation_hub.model_name,
+                    embedding_model=mediation_hub.embedding_model,
+                ) as tracer:
+                    try:
+                        result = tracer.recommend(
+                            args.query,
+                            understander=understander,
+                            planner=planner,
+                            retriever=hybrid_retriever,
+                            mediator=mediator,
+                            knowledge=knowledge,
+                            top_k=args.top_k,
+                        )
+                    finally:
+                        trace_id = tracer.trace_id
+        except (
+            MediationError,
+            UnderstandingError,
+            RecommendationError,
+            KnowledgeError,
+        ) as error:
+            stage = getattr(error, "stage", "load_knowledge")
+            kind = getattr(error, "kind", "data")
+            status = getattr(error, "status", None)
+            detail = getattr(error, "detail", None)
+            logger.error(
+                "curatorial_recommendation_failed",
+                extra={
+                    "run_id": trace_id or fallback_run_id,
+                    "context": {
+                        "stage": stage,
+                        "kind": kind,
+                        "reason": error.reason,
+                        "detail": detail,
+                        "status": status,
+                    },
+                },
+            )
+            suffix = f" ({detail})" if detail else ""
+            print(
+                f"Curate failed at {stage}: {error.reason}{suffix}",
+                file=sys.stderr,
+            )
+            return 2 if kind == "input" else 1
+
+    if args.as_json:
+        print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+        return 0
 
     print(result.answer)
     return 0
@@ -1406,6 +1575,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_reevaluate_completeness(args)
         if args.command == "understand":
             return _run_understand(args)
+        if args.command == "curate":
+            return _run_curate(args)
         if args.command == "ask":
             return _run_ask(args.query)
         if args.command == "index":

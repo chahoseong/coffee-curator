@@ -166,8 +166,7 @@ class OpenAIServiceHub:
         chosen_model = (
             model.strip()
             if model is not None and model.strip()
-            else os.getenv("HUB_UNDERSTANDING_MODEL", "").strip()
-            or os.getenv("HUB_CHAT_MODEL", DEFAULT_UNDERSTANDING_MODEL).strip()
+            else os.getenv("HUB_CHAT_MODEL", DEFAULT_UNDERSTANDING_MODEL).strip()
         )
         return cls(
             os.getenv("HUB_BASE_URL", ""),
