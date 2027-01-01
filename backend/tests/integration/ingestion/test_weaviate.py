@@ -1,6 +1,5 @@
 import pytest
 from weaviate import WeaviateClient
-from weaviate.classes.query import MetadataQuery
 
 from coffee_curator.ingestion.adapters import weaviate as storage
 from coffee_curator.ingestion.documents import Document
@@ -38,30 +37,6 @@ def test_rebuild_switches_alias_and_deletes_previous_collection(
     } == {r.document.id: ("new", r.document.page_url) for r in new_rows}
     assert not vector_db.collections.exists(previous.collection)
     assert len(vector_db.collections.list_all()) == 1
-
-
-def test_cosine_distance_orders_by_direction_not_magnitude(
-    vector_db: WeaviateClient,
-) -> None:
-    rows = [
-        row("opposite", [-1.0, 0.0]),
-        row("orthogonal", [0.0, 2.0]),
-        row("nearest", [0.3, 0.4]),
-    ]
-    storage.WeaviateIndex.from_environment().replace(rows)
-
-    response = vector_db.collections.use(storage.ALIAS).query.near_vector(
-        near_vector=[1.0, 0.0], limit=3, return_metadata=MetadataQuery(distance=True)
-    )
-
-    assert [o.properties["code"] for o in response.objects] == [
-        "nearest",
-        "orthogonal",
-        "opposite",
-    ]
-    assert [o.metadata.distance for o in response.objects] == pytest.approx(
-        [0.4, 1.0, 2.0], abs=1e-6
-    )
 
 
 def test_insert_failure_preserves_previous_index_and_cleans_up_candidate(

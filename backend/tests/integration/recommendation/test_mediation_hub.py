@@ -1,4 +1,8 @@
-"""Integration tests for Mediation Hub adapter, HUB_CHAT_MODEL unification, and curate CLI."""
+"""HTTP contracts of the current query embedder and mediation writer."""
+
+import json
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import httpx2
 import pytest
@@ -42,7 +46,7 @@ def test_hub_blocks_external_http_and_unifies_on_hub_chat_model(
         assert m_hub.embedding_model == "bge-m3"
 
 
-def test_batch_embeddings_and_shared_pacer_across_all_stages() -> None:
+def test_chat_and_batch_embeddings_share_pacing_and_restore_input_order() -> None:
     now = 0.0
     sleeps: list[float] = []
 
@@ -57,7 +61,10 @@ def test_batch_embeddings_and_shared_pacer_across_all_stages() -> None:
     def handler(request: httpx2.Request) -> httpx2.Response:
         nonlocal now
         now += 1.0
+        payload = json.loads(request.content)
+        assert request.headers["Authorization"] == "Bearer sk-secret"
         if request.url.path.endswith("/embeddings"):
+            assert payload == {"model": "bge-m3", "input": ["q1", "q2"]}
             return httpx2.Response(
                 200,
                 json={
@@ -67,6 +74,12 @@ def test_batch_embeddings_and_shared_pacer_across_all_stages() -> None:
                     ]
                 },
             )
+        assert request.url.path == "/v1/chat/completions"
+        assert payload["response_format"] == {"type": "json_object"}
+        assert payload["messages"] == [
+            {"role": "system", "content": "sys"},
+            {"role": "user", "content": "user"},
+        ]
         return httpx2.Response(
             200,
             json={
@@ -98,3 +111,93 @@ def test_batch_embeddings_and_shared_pacer_across_all_stages() -> None:
     assert vectors[0][0] == pytest.approx(0.1)
     assert vectors[1][0] == pytest.approx(0.2)
     assert sleeps == [pytest.approx(5.0)]
+
+
+@pytest.mark.parametrize(
+    ("data", "reason"),
+    [
+        pytest.param([], "unexpected_embedding_count", id="missing"),
+        pytest.param(
+            [{"index": 0, "embedding": [1.0] * 1024}] * 2,
+            "invalid_embedding_index",
+            id="duplicate-index",
+        ),
+        pytest.param(
+            [{"index": 0, "embedding": [1.0]}] * 2,
+            "unexpected_dimensions",
+            id="short-vector",
+        ),
+        pytest.param(
+            [{"index": 0, "embedding": [0.0] * 1024}] * 2,
+            "invalid_vector",
+            id="zero-vector",
+        ),
+    ],
+)
+def test_invalid_embedding_batch_is_rejected_without_retry(
+    data: object, reason: str
+) -> None:
+    send = Mock(return_value=httpx2.Response(200, json={"data": data}))
+    with (
+        MediationHub(
+            "https://hub.test/v1",
+            "chat",
+            "embed",
+            "dummy",
+            transport=httpx2.MockTransport(send),
+        ) as hub,
+        pytest.raises(MediationError, match=reason),
+    ):
+        hub.embed_queries(["a", "b"])
+    send.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("content", "finish", "reason"),
+    [
+        ("", "length", "max_tokens_exhausted"),
+        ("{}", "length", "truncated_completion"),
+        ("  ", "stop", "empty_completion_content"),
+    ],
+)
+def test_incomplete_chat_output_is_never_treated_as_a_draft(
+    content: str, finish: str, reason: str
+) -> None:
+    reply = {"choices": [{"message": {"content": content}, "finish_reason": finish}]}
+    with (
+        MediationHub(
+            "https://hub.test/v1",
+            "chat",
+            "embed",
+            "dummy",
+            transport=httpx2.MockTransport(lambda _: httpx2.Response(200, json=reply)),
+        ) as hub,
+        pytest.raises(MediationError, match=reason),
+    ):
+        hub.complete_json("system", "request")
+
+
+@pytest.mark.parametrize(("status", "attempts"), [(403, 1), (429, 3)])
+def test_retry_budget_and_failure_do_not_expose_provider_body(
+    status: int, attempts: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "coffee_curator.recommendation.mediation.adapters.openai_service_hub.time",
+        SimpleNamespace(sleep=Mock()),
+    )
+    send = Mock(side_effect=lambda _: httpx2.Response(status, text="private-response"))
+    with (
+        MediationHub(
+            "https://hub.test/v1",
+            "chat",
+            "embed",
+            "secret-key",
+            transport=httpx2.MockTransport(send),
+        ) as hub,
+        pytest.raises(MediationError) as caught,
+    ):
+        hub.complete_json("system", "request")
+    assert caught.value.status == status and send.call_count == attempts
+    assert "private-response" not in str(caught.value) and "secret-key" not in str(
+        caught.value
+    )

@@ -1,8 +1,11 @@
 import json
+from decimal import Decimal
 from pathlib import Path
 
 from coffee_curator import cli
+from coffee_curator.ingestion import models as m
 from coffee_curator.ingestion import transform
+from coffee_curator.ingestion.adapters import postgres
 from tests.fixtures.http_source import BLEND, CATALOG
 from tests.fixtures.postgres import Database, stored_rows
 from tests.fixtures.snapshots import SnapshotFactory, listing_title
@@ -177,3 +180,41 @@ def test_failed_insertion_rolls_back_every_table_and_allows_retry(
     assert database.execute(
         "SELECT code, name FROM coffee_curator.coffee_products ORDER BY code"
     ).fetchall() == [("no0", "Inserted first"), ("no1", "Rejected second")]
+
+
+def test_postgres_roundtrip_preserves_every_field_and_separates_same_code_products(
+    database: Database,
+) -> None:
+    def origin(number: int) -> m.Source:
+        return m.Source(
+            "batch",
+            "categories/002.json",
+            number,
+            "https://example.org/detail",
+            number,
+            "no1",
+            f"https://example.org/{number}",
+        )
+
+    roaster = m.Roastery("company", "Example")
+    sparse = m.CoffeeProduct(
+        origin(41), roaster, "Sparse", "single-origin", None, (), None, None, None
+    )
+    lots = (
+        m.CoffeeComponent(m.Origin("Brazil"), "Brazil A 75%", ratio=Decimal(75)),
+        m.CoffeeComponent(m.Origin("Brazil"), "Brazil B 25%", ratio=Decimal(25)),
+    )
+    blend = m.CoffeeProduct(
+        origin(42),
+        roaster,
+        "Full",
+        "blend",
+        False,
+        lots,
+        m.SensoryProfile(("Citrus", "Pear"), 1, 2, 5),
+        m.RoastingProfile("Light", Decimal("99.5")),
+        m.Curation(("headline",), ("A", "B"), ("story", "A", "B")),
+    )
+    postgres.replace([blend, sparse])
+
+    assert postgres.read_products() == [sparse, blend]

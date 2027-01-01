@@ -1,4 +1,4 @@
-"""Unit tests for v2 dataset/judge versioning and Completeness-only re-evaluation."""
+"""Restore current and archived claims through the saved experiment API."""
 
 import json
 from collections.abc import Sequence
@@ -8,13 +8,12 @@ from typing import Any
 
 import pytest
 
+from coffee_curator.evaluation.models import EvaluationError
 from coffee_curator.evaluation.understanding.dataset import (
     load_judge_config,
     load_understanding_dataset,
 )
 from coffee_curator.evaluation.understanding.models import (
-    DEFAULT_UNDERSTANDING_DATASET_PATH,
-    DEFAULT_UNDERSTANDING_JUDGE_PATH,
     JudgeRowVerdict,
     MetricEvaluationResult,
     UnderstandingJudgeConfig,
@@ -22,6 +21,7 @@ from coffee_curator.evaluation.understanding.models import (
 from coffee_curator.evaluation.understanding.reevaluate import (
     DEFAULT_REEVAL_DATASET_PATH,
     DEFAULT_REEVAL_JUDGE_PATH,
+    load_understanding_experiment_snapshot,
     reevaluate_experiment_completeness,
 )
 from coffee_curator.knowledge import (
@@ -30,43 +30,7 @@ from coffee_curator.knowledge import (
     load_knowledge,
 )
 from coffee_curator.understanding.models import TokenUsage, UnderstandingClaim
-
-
-def test_v2_dataset_and_judge_preserve_scope_and_differ_from_v1() -> None:
-    knowledge = load_knowledge(DEFAULT_KNOWLEDGE_DIR)
-    v1_ds = load_understanding_dataset(
-        DEFAULT_UNDERSTANDING_DATASET_PATH, knowledge=knowledge
-    )
-    v2_ds = load_understanding_dataset(DEFAULT_REEVAL_DATASET_PATH, knowledge=knowledge)
-
-    assert v1_ds.version == "v1"
-    assert v2_ds.version == "v2"
-    assert v1_ds.langfuse_name == "coffee-request-understanding-v1"
-    assert v2_ds.langfuse_name == "coffee-request-understanding-v2"
-    assert v1_ds.content_sha256 != v2_ds.content_sha256
-    assert v1_ds.rubric.validity == v2_ds.rubric.validity
-    assert len(v2_ds.items) == 10
-    assert sum(len(it.required) for it in v2_ds.items) == 40
-
-    for item_v1, item_v2 in zip(v1_ds.items, v2_ds.items, strict=True):
-        assert item_v1.id == item_v2.id
-        assert item_v1.query == item_v2.query
-        assert len(item_v1.required) == len(item_v2.required)
-        assert item_v1.source_url == item_v2.source_url
-        assert item_v1.generation_context == item_v2.generation_context
-        assert item_v1.allowed == item_v2.allowed
-        assert item_v1.unsupported == item_v2.unsupported
-        assert item_v1.knowledge_ids == item_v2.knowledge_ids
-
-    v1_judge = load_judge_config(DEFAULT_UNDERSTANDING_JUDGE_PATH)
-    v2_judge = load_judge_config(DEFAULT_REEVAL_JUDGE_PATH)
-    assert v1_judge.model == v2_judge.model == "deepseek-v4-flash"
-    assert v1_judge.reasoning_effort == v2_judge.reasoning_effort == "low"
-    assert v1_judge.temperature == v2_judge.temperature == 0.0
-    assert v1_judge.max_tokens == v2_judge.max_tokens == 8192
-    assert v1_judge.validity == v2_judge.validity
-    assert "query" not in v2_judge.completeness.input_fields
-    assert v1_judge.content_sha256 != v2_judge.content_sha256
+from tests.fixtures.curation import claim, parsed, target
 
 
 class _DummyObs:
@@ -430,3 +394,42 @@ def test_reevaluate_withholds_aggregate_when_item_recording_or_flush_fails() -> 
     assert all(
         getattr(s, "dataset_run_id", None) is None for s in client2.recorded_scores
     )
+
+
+def test_restore_structured_and_legacy_claims_from_the_same_experiment() -> None:
+    items = _make_saved_items()
+    claims = parsed(
+        "비교 요청",
+        claim(
+            "required",
+            conditions={"grams": 200, "decaf": False},
+            knowledge_ids=["SEN-07"],
+        ),
+        target("새벽별", "include"),
+        claim(signals={"body": "higher"}),
+        claim(
+            "missing_info",
+            unit=2,
+            epistemic_type="uncertain",
+            question="어느 상품인가요?",
+        ),
+    ).claims
+    items[2]["observations"][-1].output = json.dumps(
+        {"claims": [c.to_dict() for c in claims]}
+    )
+    client = _FakeLangfuseForReeval(experiment_id="saved", items=items)
+    snapshot = load_understanding_experiment_snapshot(client, "saved")  # type: ignore[arg-type]
+    failed, archived, current = snapshot.items
+    assert failed.system_status == "failed" and not failed.claims
+    assert archived.claims[0].unit is None and archived.claims[0].aspect == "goal"
+    assert current.claims == claims
+
+
+def test_malformed_saved_unit_is_not_silently_read_as_a_legacy_claim() -> None:
+    items = _make_saved_items()
+    items[1]["observations"][-1].output = {
+        "claims": [{"id": 1, **claim(conditions={"grams": -1})}]
+    }
+    client = _FakeLangfuseForReeval(experiment_id="saved", items=items)
+    with pytest.raises(EvaluationError, match="invalid_saved_claim_entry"):
+        load_understanding_experiment_snapshot(client, "saved")  # type: ignore[arg-type]

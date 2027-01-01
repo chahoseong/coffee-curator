@@ -139,6 +139,12 @@ def test_cli_collect_and_offline_inspect_report_the_same_ready_snapshot(
     assert "Status: complete" in collected.out
     assert "Ready for further processing: yes" in collected.out
 
+    logs = [json.loads(line) for line in collected.err.splitlines()]
+    assert {event["run_id"] for event in logs} == {snapshot.name}
+    assert all(
+        event["timestamp"] and event["level"] and event["module"] for event in logs
+    )
+
     catalog_api.requests.clear()
     catalog_api.replies.clear()
     status = cli.main(
@@ -148,17 +154,3 @@ def test_cli_collect_and_offline_inspect_report_the_same_ready_snapshot(
     assert status == 0
     assert catalog_api.requests == []
     assert capsys.readouterr().out == collected.out
-
-
-def test_cli_collect_logs_share_snapshot_id_as_run_id(
-    tmp_path: Path, catalog_api: UnspecialtyHTTP, capsys: pytest.CaptureFixture[str]
-) -> None:
-    assert cli.main(["collect", "--snapshot-root", str(tmp_path)]) == 0
-
-    captured = capsys.readouterr()
-    (snapshot,) = tmp_path.iterdir()
-    logs = [json.loads(line) for line in captured.err.splitlines()]
-    assert {event["run_id"] for event in logs} == {snapshot.name}
-    assert all(
-        event["timestamp"] and event["level"] and event["module"] for event in logs
-    )

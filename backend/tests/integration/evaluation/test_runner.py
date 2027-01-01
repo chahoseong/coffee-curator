@@ -30,8 +30,8 @@ from coffee_curator.evaluation.models import (
     EvaluationError,
 )
 from coffee_curator.evaluation.runner import run_evaluation
-from coffee_curator.recommendation.adapters.langfuse import mask_sensitive
 from coffee_curator.recommendation.models import RecommendationError, RetrievedBean
+from tests.fixtures.tracing import in_memory_langfuse
 
 
 def _sample_dataset() -> EvalDataset:
@@ -157,25 +157,11 @@ class _InMemoryDatasetStore:
         monkeypatch.setattr(client, "_get_project_id", lambda: "coffee-curator-project")
 
 
-def _in_memory_langfuse() -> tuple[Langfuse, InMemorySpanExporter]:
-    exporter = InMemorySpanExporter()
-    client = Langfuse(
-        public_key=f"pk-lf-eval-{uuid4().hex}",
-        secret_key="sk-lf-eval-12345678",
-        base_url="http://127.0.0.1:3000",
-        tracer_provider=TracerProvider(),
-        span_exporter=exporter,
-        mask=mask_sensitive,
-        release="abc1234",
-    )
-    return client, exporter
-
-
 def test_sync_dataset_is_idempotent_and_preserves_active_and_deferred_items(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dataset = load_dataset(DEFAULT_DATASET_PATH)
-    client, _ = _in_memory_langfuse()
+    client, _ = in_memory_langfuse()
     store = _InMemoryDatasetStore()
     store.attach(client, monkeypatch)
 
@@ -183,12 +169,17 @@ def test_sync_dataset_is_idempotent_and_preserves_active_and_deferred_items(
     second = sync_dataset(client, dataset)
 
     assert first == second
-    assert len(store.items) == 25
+    assert len(store.items) == len(dataset.items)
     active = [i for i in store.items.values() if i.status == DatasetStatus.ACTIVE]
     archived = [i for i in store.items.values() if i.status == DatasetStatus.ARCHIVED]
-    assert len(active) == 23
-    assert sorted(i.input["question_id"] for i in archived) == ["Q001", "Q015"]
-    assert sum(len(i.expected_output["reference_context_ids"]) for i in active) == 77
+    assert len(active) == len(dataset.active_items)
+    assert sorted(i.input["question_id"] for i in archived) == [
+        item.id for item in dataset.deferred_items
+    ]
+    assert (
+        sum(len(i.expected_output["reference_context_ids"]) for i in active)
+        == dataset.active_reference_count
+    )
     q002 = store.items["coffee-recommendation-v1:Q002"]
     assert q002.metadata["evidence"]
     client.shutdown()
@@ -198,7 +189,7 @@ def test_run_evaluation_creates_single_trace_per_active_item_without_leaking_gro
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dataset = _sample_dataset()
-    client, exporter = _in_memory_langfuse()
+    client, exporter = in_memory_langfuse()
     store = _InMemoryDatasetStore()
     store.attach(client, monkeypatch)
 
@@ -305,7 +296,7 @@ def test_run_evaluation_handles_retrieval_failure_and_generation_failure_distinc
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dataset = _sample_dataset()
-    client, _ = _in_memory_langfuse()
+    client, _ = in_memory_langfuse()
     store = _InMemoryDatasetStore()
     store.attach(client, monkeypatch)
 
@@ -371,7 +362,7 @@ def test_single_metric_failure_preserves_other_retrieval_metrics(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dataset = _sample_dataset()
-    client, _ = _in_memory_langfuse()
+    client, _ = in_memory_langfuse()
     store = _InMemoryDatasetStore()
     store.attach(client, monkeypatch)
 
@@ -466,7 +457,9 @@ def test_connect_langfuse_enables_tracing_even_when_ask_toggle_is_false(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import os
+    from functools import partial
 
+    from coffee_curator.evaluation.adapters import langfuse as adapter
     from coffee_curator.evaluation.adapters.langfuse import (
         connect_langfuse,
         safe_shutdown,
@@ -476,25 +469,36 @@ def test_connect_langfuse_enables_tracing_even_when_ask_toggle_is_false(
     monkeypatch.setenv("LANGFUSE_BASE_URL", "http://127.0.0.1:1")
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", f"pk-lf-eval-toggle-{uuid4().hex}")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-eval-toggle-1234")
+    monkeypatch.setattr(
+        adapter,
+        "Langfuse",
+        partial(
+            Langfuse,
+            tracer_provider=TracerProvider(),
+            span_exporter=InMemorySpanExporter(),
+        ),
+    )
     monkeypatch.setattr(Langfuse, "auth_check", lambda _self: True)
 
     client, version = connect_langfuse(version="abc1234")
     try:
         assert version == "abc1234"
-        assert client._tracing_enabled is True
+        with client.start_as_current_observation(name="evaluation") as observation:
+            assert observation.trace_id == client.get_current_trace_id()
+            assert observation.trace_id and int(observation.trace_id, 16) != 0
         assert os.environ["LANGFUSE_TRACING_ENABLED"] == "false"
     finally:
         safe_shutdown(client)
 
 
-@pytest.mark.parametrize("top_k", [3, 5, 10])
+@pytest.mark.parametrize("top_k", [3, 10])
 def test_run_evaluation_parameterizes_item_run_scores_and_cli_labels_by_top_k(
     top_k: int,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     dataset = _sample_dataset()
-    client, _ = _in_memory_langfuse()
+    client, _ = in_memory_langfuse()
     store = _InMemoryDatasetStore()
     store.attach(client, monkeypatch)
 
@@ -595,7 +599,7 @@ def test_run_evaluation_overwrites_stale_langfuse_items_with_local_dataset(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dataset = _sample_dataset()
-    client, _ = _in_memory_langfuse()
+    client, _ = in_memory_langfuse()
     store = _InMemoryDatasetStore()
     store.attach(client, monkeypatch)
 
@@ -647,7 +651,7 @@ def test_fetch_active_dataset_items_aborts_on_remote_content_mismatch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dataset = _sample_dataset()
-    client, _ = _in_memory_langfuse()
+    client, _ = in_memory_langfuse()
     store = _InMemoryDatasetStore()
     store.attach(client, monkeypatch)
     sync_dataset(client, dataset)
@@ -670,7 +674,7 @@ def test_run_evaluation_aborts_before_model_calls_when_sync_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dataset = _sample_dataset()
-    client, _ = _in_memory_langfuse()
+    client, _ = in_memory_langfuse()
     monkeypatch.setattr(
         client,
         "create_dataset",

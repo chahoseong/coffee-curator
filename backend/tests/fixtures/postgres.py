@@ -2,7 +2,6 @@
 
 import os
 import secrets
-import shutil
 import subprocess
 import time
 from collections.abc import Iterator
@@ -14,17 +13,7 @@ type Database = psycopg.Connection[tuple[object, ...]]
 
 
 @pytest.fixture(scope="session")
-def isolated_database() -> Iterator[tuple[str, str]]:
-    if (
-        not shutil.which("docker")
-        or subprocess.run(
-            ["docker", "info", "--format", "{{.ServerVersion}}"],
-            check=False,
-            capture_output=True,
-            timeout=15,
-        ).returncode
-    ):
-        pytest.skip("Docker is required to run isolated PostgreSQL integration tests")
+def isolated_database(docker_engine: None) -> Iterator[tuple[str, str]]:
     # Keep inherited libpq service and host settings out of readiness checks, too.
     environment = {
         key: value for key, value in os.environ.items() if not key.startswith("PG")

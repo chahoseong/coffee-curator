@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 from coffee_curator.tracing import Trace
 from tests.fixtures.curation import FakeHub, bean, catalog, claim, draft, response
+from tests.fixtures.tracing import in_memory_langfuse
 
 
 def test_trace_unavailable_does_not_repeat_work_or_expose_sensitive_content(
@@ -28,15 +29,24 @@ def test_trace_unavailable_does_not_repeat_work_or_expose_sensitive_content(
 
 
 def test_langfuse_generation_and_retrieval_are_linked(tmp_path: Path) -> None:
-    client = MagicMock()
-    client.get_current_trace_id.return_value = "abc"
+    client, exporter = in_memory_langfuse()
     trace = Trace(client, tmp_path)
     pipe = FakeHub(response(claim("drinking_context", "드립")), draft()).pipeline(
         catalog(bean())
     )
-    pipe.recommend("드립 원두", trace)
-    assert trace.data["trace_id"] == "abc"
-    assert [
-        call.kwargs["as_type"]
-        for call in client.start_as_current_observation.call_args_list
-    ] == ["span", "generation", "span", "retriever", "generation", "span"]
+    try:
+        pipe.recommend("드립 원두", trace)
+        client.flush()
+    finally:
+        client.shutdown()
+    spans = {s.name: s for s in exporter.get_finished_spans()}
+    root = spans["recommend"]
+    assert root.context and f"{root.context.trace_id:032x}" == trace.data["trace_id"]
+    for name, kind in (
+        ("understanding", "generation"),
+        ("retrieval", "retriever"),
+        ("mediation", "generation"),
+    ):
+        span = spans[name]
+        assert span.parent and span.parent.span_id == root.context.span_id
+        assert span.attributes and span.attributes["langfuse.observation.type"] == kind

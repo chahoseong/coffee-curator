@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from coffee_curator.recommendation.search.planning import plan
-from coffee_curator.recommendation.search.service import SearchConfig, search
+from coffee_curator.recommendation.search.service import SearchConfig
 from coffee_curator.tracing import Trace
 from coffee_curator.understanding.models import UnderstandingError
 from tests.fixtures.curation import (
@@ -16,9 +15,7 @@ from tests.fixtures.curation import (
     choice,
     claim,
     draft,
-    parsed,
     response,
-    target,
 )
 
 
@@ -82,45 +79,6 @@ def test_search_provenance_and_unchanged_mediation_context(tmp_path: Path) -> No
     assert trace.data["validation"]["presented_evidence"] == {"11:1": ["S1"]}
 
 
-@pytest.mark.parametrize("aspect", ["preference", "means", "domain_interpretation"])
-def test_soft_attribute_is_used_without_limiting_eligibility(aspect: str) -> None:
-    items = catalog(bean(decaf=False), bean(2, decaf=True))
-    request = plan(
-        parsed(
-            "저녁용",
-            claim(
-                aspect,
-                epistemic_type="inferred"
-                if aspect == "domain_interpretation"
-                else "explicit",
-                conditions={"decaf": True},
-            ),
-        ),
-        items,
-    )
-    hub = FakeHub()
-    result = search(request, SearchConfig(limit=1), items, hub, hub, Trace())
-    assert len(result.scope.options) == 2 and result.selected == ["11:2"]
-    assert not hub.embeddings
-    assert request.queries[0].source == (
-        "direct" if aspect == "preference" else "hypothesis"
-    )
-
-
-def test_reference_uses_actual_notes_only_on_request() -> None:
-    items = catalog(bean(name="지난 커피", available=False), bean(2))
-    request = plan(
-        parsed(
-            "비슷한 원두",
-            target("지난 커피"),
-            claim(signals={"like_reference": True, "body": "higher"}),
-        ),
-        items,
-    )
-    assert request.queries[0].keywords == ("곡물",)
-    assert request.queries[0].signals.body == "higher"
-
-
 def test_no_invented_preference_or_relaxation_for_incompatible_conditions(
     tmp_path: Path,
 ) -> None:
@@ -157,3 +115,115 @@ def test_invalid_field_is_diagnostic_and_stops_before_planning(tmp_path: Path) -
         == "1.conditions.drinking_context (extra_forbidden)"
     )
     assert "planning" not in record and not hub.embeddings and len(hub.calls) == 1
+
+
+def test_avoidance_phrase_is_literal_and_a_conflicting_hypothesis_is_preserved(
+    tmp_path: Path,
+) -> None:
+    items = catalog(bean(story="연기 향"), bean(2, story="짙은 연기 향"))
+    hub = FakeHub(
+        response(
+            claim(
+                "avoidance",
+                "연기 향은 피한다",
+                signals={"experience": "연기 향 기피 경험"},
+            ),
+            claim(
+                "domain_interpretation",
+                "해석 후보",
+                epistemic_type="inferred",
+                signals={"keywords": ["연기 향"]},
+            ),
+        ),
+        draft(),
+    )
+    app = hub.pipeline(items)
+    app.config = SearchConfig(limit=1)
+    trace = Trace(directory=tmp_path)
+    app.recommend("연기 향은 피하고 싶어요", trace)
+    record = json.loads((tmp_path / f"{trace.id}.json").read_bytes())
+
+    negative, hypothesis = record["planning"]["queries"]
+    assert negative["keywords"] == ["연기 향 기피 경험"] and negative["text"] == ""
+    assert hypothesis["source"] == "hypothesis" and hub.embeddings == [["연기 향"]]
+    usage = record["planning"]["claim_usage"][0]
+    assert (
+        usage["uses"] == ["avoidance"] and usage["fallback"] == "experience_as_keyword"
+    )
+    assert usage["issues"] == {"signals.keywords": "missing_avoidance_keywords"}
+    report = record["search"]
+    assert report["avoidance_claims"] == [1]
+    assert report["ranking_claims"] == report["semantic_claims"] == [2]
+    assert report["matches"]["1"] == {} and len(report["matches"]["2"]) == 2
+    assert not any(report["avoidance_hits"].values())
+    assert (
+        json.loads(hub.calls[1])["understanding"] == record["understanding"]["output"]
+    )
+
+
+def test_required_decaf_is_preserved_from_understanding_to_cards(
+    tmp_path: Path,
+) -> None:
+    items = catalog(bean(decaf=True), bean(2, decaf=False), bean(3))
+    hub = FakeHub(response(claim("required", conditions={"decaf": True})), draft())
+    result = hub.pipeline(items).recommend(
+        "저녁에 마실 원두", Trace(directory=tmp_path)
+    )
+
+    payload = json.loads(hub.calls[1])
+    assert payload["understanding"]["claims"][0]["conditions"]["decaf"] is True
+    assert [c["name"] for c in payload["candidates"]] == [items["11:1"].sale_name]
+    assert [card.product.id for card in result.cards] == ["11:1"]
+
+
+@pytest.mark.parametrize(
+    ("interpretation", "mode", "hint"),
+    [
+        pytest.param(response(), "clarify", "맛", id="empty-claims"),
+        pytest.param(
+            response(
+                claim(
+                    "missing_info",
+                    epistemic_type="uncertain",
+                    question="어떤 맛인가요?",
+                )
+            ),
+            "clarify",
+            "어떤 맛인가요?",
+            id="question",
+        ),
+        pytest.param(
+            response(claim("unsupported", "당일 배송")),
+            "clarify",
+            "당일 배송",
+            id="unsupported",
+        ),
+        pytest.param(
+            response(claim("required", conditions={"grams": 500})),
+            "none",
+            "용량",
+            id="other-sizes",
+        ),
+        pytest.param(
+            response(claim("required", conditions={"grams": 200, "max_price": 20000})),
+            "none",
+            "예산",
+            id="price",
+        ),
+        pytest.param(
+            response(claim("required", conditions={"decaf": True})),
+            "none",
+            "필수 조건",
+            id="unverified-decaf",
+        ),
+    ],
+)
+def test_questions_and_empty_results_skip_embedding_and_mediation(
+    tmp_path: Path, interpretation: dict[str, object], mode: str, hint: str
+) -> None:
+    hub = FakeHub(interpretation)
+    result = hub.pipeline(catalog(bean(), bean(2, decaf=False))).recommend(
+        "추천해 주세요", Trace(directory=tmp_path)
+    )
+    assert result.mode == mode and hint in result.summary
+    assert not result.cards and not hub.embeddings and len(hub.calls) == 1

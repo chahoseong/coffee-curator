@@ -1,6 +1,5 @@
 """A real, session-scoped disposable Weaviate with random loopback ports."""
 
-import shutil
 import subprocess
 import time
 from collections.abc import Iterator
@@ -10,19 +9,12 @@ from urllib.request import urlopen
 import pytest
 from weaviate import WeaviateClient, connect_to_local
 
+from coffee_curator.ingestion.documents import Document
+from coffee_curator.ingestion.ports import EmbeddedDocument
+
 
 @pytest.fixture(scope="session")
-def isolated_weaviate() -> Iterator[tuple[int, int]]:
-    if (
-        not shutil.which("docker")
-        or subprocess.run(
-            ["docker", "info", "--format", "{{.ServerVersion}}"],
-            check=False,
-            capture_output=True,
-            timeout=15,
-        ).returncode
-    ):
-        pytest.skip("Docker is required for isolated Weaviate tests")
+def isolated_weaviate(docker_engine: None) -> Iterator[tuple[int, int]]:
     compose = Path(__file__).parents[3] / "compose.yaml"
     image = next(
         line.split("image:", 1)[1].strip()
@@ -105,3 +97,16 @@ def vector_db(
             client.alias.delete(alias_name=name)
         client.collections.delete_all()
         yield client
+
+
+def indexed_bean(idx: int, vector: list[float]) -> EmbeddedDocument:
+    return EmbeddedDocument(
+        Document(
+            product_no=100 + idx,
+            code=f"bean-{idx}",
+            snapshot_id="snap-1",
+            page_url=f"https://unspecialty.com/product/detail.html?product_no={100 + idx}",
+            text=f"상품명: 원두 {idx}\n컵 노트: 견과류",
+        ),
+        vector,
+    )

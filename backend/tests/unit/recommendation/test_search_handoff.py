@@ -1,68 +1,22 @@
 """Check the search inputs independently of the model's interpretation quality."""
 
-import json
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
 
-from coffee_curator.recommendation.search.planning import plan
+from coffee_curator.ingestion.models import Roastery
+from coffee_curator.recommendation.search.planning import plan, resolve
 from coffee_curator.recommendation.search.service import SearchConfig, search
 from coffee_curator.tracing import Trace
 from tests.fixtures.curation import (
     FakeHub,
+    FakeIndex,
     bean,
     catalog,
     claim,
-    draft,
     parsed,
-    response,
     target,
 )
-
-
-def test_avoidance_phrase_is_literal_and_a_conflicting_hypothesis_is_preserved(
-    tmp_path: Path,
-) -> None:
-    items = catalog(bean(story="연기 향"), bean(2, story="짙은 연기 향"))
-    hub = FakeHub(
-        response(
-            claim(
-                "avoidance",
-                "연기 향은 피한다",
-                signals={"experience": "연기 향 기피 경험"},
-            ),
-            claim(
-                "domain_interpretation",
-                "해석 후보",
-                epistemic_type="inferred",
-                signals={"keywords": ["연기 향"]},
-            ),
-        ),
-        draft(),
-    )
-    app = hub.pipeline(items)
-    app.config = SearchConfig(limit=1)
-    trace = Trace(directory=tmp_path)
-    app.recommend("연기 향은 피하고 싶어요", trace)
-    record = json.loads((tmp_path / f"{trace.id}.json").read_bytes())
-
-    negative, hypothesis = record["planning"]["queries"]
-    assert negative["keywords"] == ["연기 향 기피 경험"] and negative["text"] == ""
-    assert hypothesis["source"] == "hypothesis" and hub.embeddings == [["연기 향"]]
-    usage = record["planning"]["claim_usage"][0]
-    assert (
-        usage["uses"] == ["avoidance"] and usage["fallback"] == "experience_as_keyword"
-    )
-    assert usage["issues"] == {"signals.keywords": "missing_avoidance_keywords"}
-    report = record["search"]
-    assert report["avoidance_claims"] == [1]
-    assert report["ranking_claims"] == report["semantic_claims"] == [2]
-    assert report["matches"]["1"] == {} and len(report["matches"]["2"]) == 2
-    assert not any(report["avoidance_hits"].values())
-    assert (
-        json.loads(hub.calls[1])["understanding"] == record["understanding"]["output"]
-    )
 
 
 @pytest.mark.parametrize(
@@ -83,7 +37,7 @@ def test_avoidance_only_penalizes_matching_products(
         items,
     )
     hub, trace = FakeHub(), Trace()
-    result = search(req, SearchConfig(limit=1), items, hub, hub, trace)
+    result = search(req, SearchConfig(limit=1), items, hub, FakeIndex(items), trace)
     report = trace.data["search"]
     assert list(report["matches"][1]["11:1"]) == [matched]
     assert report["avoidance_hits"] == {"11:1": 1, "11:2": 0}
@@ -150,8 +104,7 @@ def test_drinking_context_and_goal_use_model_text_without_filtering() -> None:
         items,
     )
     hub, trace = FakeHub(), Trace()
-    hub.pipeline(items)
-    result = search(req, SearchConfig(limit=1), items, hub, hub, trace)
+    result = search(req, SearchConfig(limit=1), items, hub, FakeIndex(items), trace)
     assert hub.embeddings == [["아침에 드립", "선물 농장"]]
     assert req.claim_usage[0].fallback == "statement_as_text"
     assert trace.data["search"]["semantic_claims"] == [1, 2]
@@ -197,14 +150,9 @@ def test_missing_reference_values_preserve_other_signals_and_original_claim() ->
     }
     assert req.queries[0].signals.model_dump(exclude_defaults=True) == {"body": "high"}
     original = understanding.claims[1]
-    assert (
-        original.to_dict()["signals"]
-        == original.to_completeness_claim()["signals"]
-        == signals
-    )
-    assert original.to_validity_claim()["signals"] == signals
+    assert original.to_dict()["signals"] == signals
     hub = FakeHub()
-    result = search(req, SearchConfig(limit=1), items, hub, hub, Trace())
+    result = search(req, SearchConfig(limit=1), items, hub, FakeIndex(items), Trace())
     assert not hub.embeddings and result.selected == ["11:3"]
 
 
@@ -221,7 +169,7 @@ def test_soft_price_and_size_are_checked_only_on_eligible_offers() -> None:
         items,
     )
     hub, trace = FakeHub(), Trace()
-    search(req, SearchConfig(limit=1), items, hub, hub, trace)
+    search(req, SearchConfig(limit=1), items, hub, FakeIndex(items), trace)
     matches = trace.data["search"]["matches"]
     assert not matches[2] and not matches[3]
     assert len(matches[4]) == 2 and not hub.embeddings
@@ -275,3 +223,141 @@ def test_reference_attributes_do_not_become_preferences() -> None:
     req = plan(parsed("비교", reference), items)
     assert req.reference == items["11:1"] and not req.queries
     assert req.claim_usage[0].issues == {"conditions": "reference_attributes_only"}
+
+
+@pytest.mark.parametrize("aspect", ["preference", "means", "domain_interpretation"])
+def test_soft_attribute_is_used_without_limiting_eligibility(aspect: str) -> None:
+    items = catalog(bean(decaf=False), bean(2, decaf=True))
+    request = plan(
+        parsed(
+            "저녁용",
+            claim(
+                aspect,
+                epistemic_type="inferred"
+                if aspect == "domain_interpretation"
+                else "explicit",
+                conditions={"decaf": True},
+            ),
+        ),
+        items,
+    )
+    hub = FakeHub()
+    result = search(
+        request, SearchConfig(limit=1), items, hub, FakeIndex(items), Trace()
+    )
+    assert len(result.scope.options) == 2 and result.selected == ["11:2"]
+    assert not hub.embeddings
+    assert request.queries[0].source == (
+        "direct" if aspect == "preference" else "hypothesis"
+    )
+
+
+def test_reference_uses_actual_notes_only_on_request() -> None:
+    items = catalog(bean(name="지난 커피", available=False), bean(2))
+    request = plan(
+        parsed(
+            "비슷한 원두",
+            target("지난 커피"),
+            claim(signals={"like_reference": True, "body": "higher"}),
+        ),
+        items,
+    )
+    assert request.queries[0].keywords == ("곡물",)
+    assert request.queries[0].signals.body == "higher"
+
+
+def test_omitted_reference_stays_omitted() -> None:
+    items = catalog(bean(1, name="고운 나무"), bean(2))
+    understanding = parsed(
+        "고운 나무보다 덜 신 다른 커피", claim(signals={"acidity": "lower"})
+    )
+    query = plan(understanding, items)
+    assert query.reference is None and query.understanding == understanding
+
+
+def test_reference_requires_a_unique_full_name_and_consistent_roaster() -> None:
+    item = bean(name="플레이어")
+    item = replace(
+        item,
+        english="Player",
+        product=replace(item.product, roastery=Roastery("STEAMERS", "스티머스 커피")),
+    )
+    items = catalog(item)
+    for name in (
+        "플레이어",
+        "Player",
+        item.sale_name,
+        "스티머스 플레이어",
+        "스티머스 커피 플레이어",
+    ):
+        assert resolve(name, items) == item
+    for name in (
+        "플레이",
+        "플레이어 라이트",
+        "가상의 원두 플레이어 실버",
+        "클라리멘토 플레이어",
+    ):
+        assert resolve(name, items) is None
+    other = bean(2, name="플레이어")
+    items = catalog(item, other)
+    assert resolve("플레이어", items) is None
+    assert resolve("스티머스 플레이어", items) == item
+    reference = {**target("플레이어"), "conditions": {"roaster": "클라리멘토"}}
+    request = plan(parsed("스티머스 플레이어", reference), catalog(item))
+    assert request.reference is None and request.clarification
+
+
+def test_resolve_ambiguous_reference_without_guessing() -> None:
+    first = bean(1, name="봄 블렌드")
+    second = bean(2, name="봄 블렌드 라이트")
+    items = catalog(first, second)
+    assert resolve("봄블렌드", items) == first
+    assert resolve("블렌드", items) is None
+    numbered = bean(3, name="#12 케냐 니에리 워시드")
+    assert resolve("케냐 니에리 워시드", catalog(numbered)) == numbered
+    assert plan(parsed("그런 맛", target("외부원두")), items).clarification
+
+
+@pytest.mark.parametrize(
+    ("policy", "eligible_ids", "reserved"),
+    [
+        ("include", {"11:1", "11:2"}, "11:1"),
+        ("neutral", {"11:1", "11:2"}, None),
+        ("exclude", {"11:2"}, None),
+    ],
+)
+def test_reference_policy_controls_eligibility_and_reservation(
+    policy: str, eligible_ids: set[str], reserved: str | None
+) -> None:
+    from coffee_curator.recommendation.search.eligibility import eligible
+
+    items = catalog(bean(name="플레이어"), bean(2))
+    request = plan(parsed("비교 요청", target("플레이어", policy)), items)
+    assert request.reference == items["11:1"]
+    assert request.requested_reference_id == reserved
+    assert set(eligible(request, items).options) == eligible_ids
+
+
+@pytest.mark.parametrize(
+    ("policy", "ask"), [("neutral", False), ("include", True), ("exclude", True)]
+)
+def test_unresolved_reference_with_an_independent_preference(
+    policy: str, ask: bool
+) -> None:
+    request = plan(
+        parsed(
+            "비교", target("외부 원두", policy), claim(signals={"keywords": ["고소"]})
+        ),
+        catalog(bean()),
+    )
+    assert request.reference is None
+    assert bool(request.clarification) is ask
+    assert request.queries[0].keywords == ("고소",)
+
+
+def test_multiple_distinct_references_require_clarification() -> None:
+    request = plan(
+        parsed("비교", target("가을"), target("봄날")),
+        catalog(bean(name="가을"), bean(2, name="봄날")),
+    )
+    assert request.clarification and request.reference is None

@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import httpx2
@@ -95,7 +96,8 @@ def test_unusable_batch_response_is_rejected_without_retrying(data: object) -> N
 def test_transient_errors_retry_with_backoff(monkeypatch: pytest.MonkeyPatch) -> None:
     wait = Mock()
     monkeypatch.setattr(
-        "coffee_curator.ingestion.adapters.openai_service_hub.time.sleep", wait
+        "coffee_curator.ingestion.adapters.openai_service_hub.time",
+        SimpleNamespace(sleep=wait),
     )
     send = Mock(
         side_effect=[
@@ -120,7 +122,8 @@ def test_permanent_and_exhausted_http_errors_do_not_leak_response_body(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "coffee_curator.ingestion.adapters.openai_service_hub.time.sleep", Mock()
+        "coffee_curator.ingestion.adapters.openai_service_hub.time",
+        SimpleNamespace(sleep=Mock()),
     )
     send = Mock(
         side_effect=lambda request: httpx2.Response(status, text="private response")

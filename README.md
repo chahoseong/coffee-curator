@@ -75,14 +75,16 @@ uv run --project backend --locked --env-file .env coffee-curator understand "진
 
 [공통 요청 이해와 단계별 검증 기록](docs/request-understanding.md)에서 v2 평가 실행법과 실행 ID별 진단 방법을 확인할 수 있습니다. 모델이 조건을 누락하거나 잘못 분류할 수 있으므로 디카페인 여부와 같은 필수 조건은 판매처 정보에서도 확인하세요.
 
-다음 검사는 `backend/`에서 실행합니다. 전체 테스트에는 격리된 PostgreSQL·Weaviate 컨테이너를 띄울 수 있는 Docker 환경이 필요합니다. 모델 응답은 테스트 대역을 사용합니다.
+자동화 검사는 외부 모델 키나 개발용 DB 없이 실행합니다. 전체 테스트에는 임시 PostgreSQL·Weaviate 컨테이너를 띄울 Docker가 필요합니다. Docker를 사용할 수 없으면 해당 검사가 건너뛰어지므로 요약의 `skipped`와 사유를 확인하세요. 빠르게 확인하려면 `uv run --locked pytest -q -m "not docker"`를 사용하세요.
 
 ```powershell
 Set-Location backend
-uv run --locked pytest -q
+uv run --locked pytest -q -ra
 uv run --locked ruff check src tests
 uv run --locked ruff format --check src tests
 uv run --locked mypy
 ```
+
+[테스트 기준과 실행 방법](docs/testing.md)에서 계층별 검증 범위와 브라우저 수동 검증 절차를 확인하세요. `backend/`에서 `uv run --locked python -m tests.manual`을 실행하면 [수동 검증 화면](http://127.0.0.1:8018/)에서 가상 상품으로 원두 비교, 요청 수정, 오류 후 재시도를 재현할 수 있습니다.
 
 [프로젝트 목표](PROJECT.md) · [용어집](docs/glossary.md) · [아키텍처](docs/architecture.md) · [최초 추천 구현과 실제 검증 기록](docs/first-recommendation.md)

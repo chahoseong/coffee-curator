@@ -1,4 +1,4 @@
-"""Unit tests for the request understanding evaluation runner (isolation, separation, aggregation)."""
+"""Evaluation and live recommendation share interpretation but keep judge inputs isolated."""
 
 import json
 from collections.abc import Sequence
@@ -10,9 +10,12 @@ from unittest.mock import Mock
 
 import pytest
 
+from coffee_curator.evaluation.models import EvaluationError
 from coffee_curator.evaluation.understanding.dataset import (
+    fetch_understanding_dataset_items,
     load_judge_config,
     load_understanding_dataset,
+    sync_understanding_dataset,
 )
 from coffee_curator.evaluation.understanding.models import (
     DEFAULT_UNDERSTANDING_DATASET_PATH,
@@ -220,54 +223,24 @@ def test_runner_enforces_input_isolation_handles_partial_failure_and_unscoreable
     client = _FakeLangfuseClient()
 
     # Limit to 4 items: U001 (normal), U002 (system fails), U003 (0 claims -> unscoreable validity), U004 (judge fails on validity)
-    u001_json = json.dumps(
-        {
-            "claims": [
-                {
-                    "unit": 1,
-                    "epistemic_type": "explicit",
-                    "aspect": "preference",
-                    "statement": "고소한 풍미를 원한다.",
-                    "signals": {"keywords": ["고소"]},
-                    "evidence_quotes": ["고소하고"],
-                    "knowledge_ids": [
-                        "SEN-07",
-                        "DRK-01",
-                    ],  # includes extra shared unit DRK-01
-                    "reasoning": "원문과 도메인 지식에 따른 해석",
-                    "missing_info_cause": None,
-                }
-            ]
-        },
-        ensure_ascii=False,
-    )
-    u003_json = json.dumps({"claims": []}, ensure_ascii=False)
-    u004_json = json.dumps(
-        {
-            "claims": [
-                {
-                    "unit": 1,
-                    "epistemic_type": "explicit",
-                    "aspect": "goal",
-                    "statement": "아이스라테용 원두를 찾는다.",
-                    "evidence_quotes": ["아라용 원두"],
-                    "knowledge_ids": [],
-                    "reasoning": "원문에 명시됨",
-                    "missing_info_cause": None,
-                }
-            ]
-        },
-        ensure_ascii=False,
-    )
-
+    first, second, third, fourth = dataset.items[:4]
     model = _ScriptedUnderstandingModel(
         {
-            "이번에 산 건 너무 써서": u001_json,
-            "핸드드립 시작한 지 일주일": UnderstandingError(
+            first.query: json.dumps(
+                response(
+                    claim(
+                        signals={"keywords": ["고소"]},
+                        knowledge_ids=["SEN-07", "DRK-01"],
+                    )
+                )
+            ),
+            second.query: UnderstandingError(
                 "understand_llm", "http_error", status=503
             ),
-            "콜드브루 내려먹으려고": u003_json,
-            "아라용 원두 다들": u004_json,
+            third.query: json.dumps(response()),
+            fourth.query: json.dumps(
+                response(claim("goal", "아이스라테용 원두를 찾는다."))
+            ),
         }
     )
 
@@ -339,15 +312,20 @@ def test_runner_enforces_input_isolation_handles_partial_failure_and_unscoreable
     )
 
     # 1. Evaluation data separation: understanding prompts NEVER see generation_context, expected_output, or source_url.
-    for sys_prompt, user_prompt in model.received_prompts:
+    for item, (sys_prompt, user_prompt) in zip(
+        dataset.items[:4], model.received_prompts, strict=True
+    ):
         combined = sys_prompt + user_prompt
-        assert "구운 아몬드를 좋아하고" not in combined  # U001 generation_context
-        assert "82cook.com" not in combined  # U001 source_url
-        assert "expected_output" not in combined
-        assert "generation_context" not in combined
+        assert item.query in user_prompt
+        assert item.generation_context not in combined
+        assert item.source_url not in combined
+        assert (
+            "expected_output" not in combined and "generation_context" not in combined
+        )
 
-    generation = client.observations[0]
-    assert generation["name"] == "request-understanding"
+    generation = next(
+        obs for obs in client.observations if obs["name"] == "request-understanding"
+    )
     source = generation["output"]
     for name in ("completeness-judge", "validity-judge"):
         seen = next(x for x in client.observations if x["name"] == name)
@@ -447,3 +425,58 @@ def test_missing_judgments_fail_without_diluting_scores_or_losing_progress() -> 
     for metric, valid in (("completeness_macro", 1), ("validity_macro", 2)):
         assert recorded[metric]["valid_count"] == valid
         assert recorded[metric]["failed_count"] == 3 - valid
+
+
+def test_sync_is_idempotent_and_detects_remote_drift() -> None:
+    knowledge = load_knowledge(DEFAULT_KNOWLEDGE_DIR)
+    dataset = load_understanding_dataset(
+        DEFAULT_UNDERSTANDING_DATASET_PATH, knowledge=knowledge
+    )
+    client = _FakeLangfuseClient()
+
+    summary1 = sync_understanding_dataset(client, dataset)  # type: ignore[arg-type]
+    summary2 = sync_understanding_dataset(client, dataset)  # type: ignore[arg-type]
+    assert summary1.total_items == summary2.total_items == len(dataset.items)
+    assert len(client.items) == len(dataset.items)
+
+    ordered, _ = fetch_understanding_dataset_items(client, dataset)  # type: ignore[arg-type]
+    assert [it.id for it in ordered] == [
+        dataset.langfuse_item_id(it.id) for it in dataset.items
+    ]
+
+    # Mutate remote required item to simulate drift.
+    client.items[dataset.langfuse_item_id("U001")]["expected_output"]["required"] = [
+        "changed"
+    ]
+    with pytest.raises(EvaluationError) as exc_info:
+        fetch_understanding_dataset_items(client, dataset)  # type: ignore[arg-type]
+    assert exc_info.value.reason == "dataset_content_mismatch"
+
+
+def test_no_numeric_result_means_no_average_or_item_score() -> None:
+    knowledge = load_knowledge()
+    dataset = load_understanding_dataset(
+        DEFAULT_UNDERSTANDING_DATASET_PATH, knowledge=knowledge
+    )
+    client = _FakeLangfuseClient()
+    incomplete = MetricEvaluationResult("scored", None, (), 1, 1)
+    judge = Mock(
+        config=load_judge_config(DEFAULT_UNDERSTANDING_JUDGE_PATH),
+        evaluate_completeness=Mock(return_value=incomplete),
+        evaluate_validity=Mock(return_value=None),
+    )
+    summary = run_understanding_evaluation(
+        dataset,
+        knowledge=knowledge,
+        client=client,  # type: ignore[arg-type]
+        model=_ScriptedUnderstandingModel({"": json.dumps(response(claim()))}),
+        judge=judge,
+        version="test",
+        limit=1,
+    )
+    assert summary.system_succeeded_count == 1
+    assert summary.completeness_macro is summary.validity_macro is None
+    assert summary.completeness_failed_count == summary.validity_failed_count == 1
+    assert (
+        not client.item_evaluations[dataset.items[0].id] and not client.run_evaluations
+    )

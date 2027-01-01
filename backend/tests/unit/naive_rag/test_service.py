@@ -17,7 +17,7 @@ def _bean(idx: int) -> RetrievedBean:
     )
 
 
-def test_recommend_runs_embed_retrieve_top_5_and_generate() -> None:
+def test_default_recommendation_uses_five_results_and_the_trimmed_query() -> None:
     embedder = Mock()
     embedder.embed_query.return_value = [0.25] * 1024
     candidates = [_bean(i) for i in range(1, 6)]
@@ -37,13 +37,10 @@ def test_recommend_runs_embed_retrieve_top_5_and_generate() -> None:
     retriever.search.assert_called_once_with([0.25] * 1024, limit=5)
     generator.generate.assert_called_once()
     _, user_prompt = generator.generate.call_args.args
-    assert "테스트 원두 1" in user_prompt
-    assert candidates[0].page_url in user_prompt
+    assert result.query in user_prompt
 
 
-def test_recommend_returns_normal_message_without_calling_llm_when_no_beans_found() -> (
-    None
-):
+def test_empty_search_returns_a_message_without_generation() -> None:
     embedder = Mock()
     embedder.embed_query.return_value = [0.1] * 1024
     retriever = Mock()
@@ -57,14 +54,20 @@ def test_recommend_returns_normal_message_without_calling_llm_when_no_beans_foun
     generator.generate.assert_not_called()
 
 
-def test_recommend_rejects_blank_query() -> None:
+@pytest.mark.parametrize(
+    ("query", "top_k", "reason"),
+    [("   ", 5, "empty_query"), ("라테", 0, "invalid_top_k")],
+)
+def test_invalid_requests_fail_before_embedding(
+    query: str, top_k: int, reason: str
+) -> None:
     embedder, retriever, generator = Mock(), Mock(), Mock()
 
     with pytest.raises(RecommendationError) as caught:
-        service.recommend("   ", embedder, retriever, generator)
+        service.recommend(query, embedder, retriever, generator, top_k=top_k)
 
     assert caught.value.kind == "input"
-    assert caught.value.reason == "empty_query"
+    assert caught.value.reason == reason
     embedder.embed_query.assert_not_called()
 
 

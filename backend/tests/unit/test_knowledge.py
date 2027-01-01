@@ -11,7 +11,7 @@ from coffee_curator.knowledge import (
 )
 
 
-def test_load_default_knowledge_parses_all_20_units_in_canonical_order() -> None:
+def test_published_knowledge_ids_remain_available_in_canonical_order() -> None:
     repo = load_knowledge(DEFAULT_KNOWLEDGE_DIR)
 
     expected_ids = (
@@ -19,8 +19,8 @@ def test_load_default_knowledge_parses_all_20_units_in_canonical_order() -> None
         *(f"DRK-{i:02d}" for i in range(1, 6)),
         *(f"RST-{i:02d}" for i in range(1, 6)),
     )
-    assert repo.ids == expected_ids
-    assert len(repo.content_sha256) == 64
+    assert tuple(uid for uid in repo.ids if uid in expected_ids) == expected_ids
+    assert len(set(repo.ids)) == len(repo.ids)
 
     drk04 = repo.get("DRK-04")
     assert drk04 is not None
@@ -63,3 +63,16 @@ def test_load_knowledge_rejects_missing_or_empty_directory(tmp_path: Path) -> No
     with pytest.raises(KnowledgeError) as empty_exc:
         load_knowledge(tmp_path)
     assert empty_exc.value.reason == "empty_knowledge_dir"
+
+
+def test_knowledge_revision_ignores_line_endings_but_tracks_content_changes(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "notes.md"
+    content = b"## [SEN-01] First\n\nBody\n"
+    path.write_bytes(content)
+    original = load_knowledge(tmp_path).content_sha256
+    path.write_bytes(content.replace(b"\n", b"\r\n"))
+    assert load_knowledge(tmp_path).content_sha256 == original
+    path.write_bytes(content + b"More notes")
+    assert load_knowledge(tmp_path).content_sha256 != original

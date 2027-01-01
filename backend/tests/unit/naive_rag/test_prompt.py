@@ -2,7 +2,7 @@ from coffee_curator.recommendation.models import RetrievedBean
 from coffee_curator.recommendation.prompt import build_prompts
 
 
-def test_build_prompts_includes_query_candidate_text_and_page_urls() -> None:
+def test_prompt_pairs_each_candidate_with_its_source_in_retrieval_order() -> None:
     candidates = [
         RetrievedBean(
             product_no=101,
@@ -27,7 +27,10 @@ def test_build_prompts_includes_query_candidate_text_and_page_urls() -> None:
     assert "원두" in system_prompt
     assert "출처" in system_prompt
     assert "고소한 라테용 원두 추천" in user_prompt
-    for idx, bean in enumerate(candidates, start=1):
-        assert f"[후보 {idx}]" in user_prompt
-        assert bean.text in user_prompt
-        assert bean.page_url in user_prompt
+    first, second = candidates
+    assert (
+        user_prompt.index(first.text)
+        < user_prompt.index(first.page_url)
+        < user_prompt.index(second.text)
+        < user_prompt.index(second.page_url)
+    )

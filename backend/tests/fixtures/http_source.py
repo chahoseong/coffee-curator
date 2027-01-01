@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx2
 import pytest
@@ -60,7 +61,7 @@ def http(monkeypatch: pytest.MonkeyPatch) -> UnspecialtyHTTP:
 
     monkeypatch.setattr(unspecialty_client.UnspecialtyClient, "__init__", patched_init)
     monkeypatch.setattr(
-        "coffee_curator.ingestion.unspecialty.client.time.sleep", source.waits.append
+        unspecialty_client, "time", SimpleNamespace(sleep=source.waits.append)
     )
     return source
 

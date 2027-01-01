@@ -1,5 +1,6 @@
 import json
 from collections.abc import Sequence
+from pathlib import Path
 
 from coffee_curator.catalog.repository import Bean, Catalog, Offer
 from coffee_curator.ingestion.documents import build
@@ -11,15 +12,15 @@ from coffee_curator.ingestion.models import (
     SensoryProfile,
     Source,
 )
-from coffee_curator.knowledge import load_knowledge
+from coffee_curator.knowledge import DEFAULT_KNOWLEDGE_DIR, load_knowledge
 from coffee_curator.recommendation.models import RetrievedBean
 from coffee_curator.recommendation.pipeline import Pipeline
 from coffee_curator.understanding.models import (
     ModelResponse,
     RequestUnderstanding,
     TokenUsage,
+    UnderstandingClaim,
 )
-from coffee_curator.understanding.service import understand_request
 
 
 def bean(
@@ -97,7 +98,17 @@ def response(*claims: dict[str, object]) -> dict[str, object]:
 
 
 def parsed(query: str, *claims: dict[str, object]) -> RequestUnderstanding:
-    return understand_request(query, FakeHub(response(*claims)), load_knowledge())
+    """Supply already interpreted claims to rules, independent of prompts and files."""
+    return RequestUnderstanding(
+        query=query,
+        claims=tuple(
+            UnderstandingClaim.model_validate_json(json.dumps({"id": i, **data}))
+            for i, data in enumerate(claims, start=1)
+        ),
+        model_name="test",
+        knowledge_sha256="test",
+        cited_knowledge_ids=(),
+    )
 
 
 def choice(pid: str = "11:1") -> dict[str, object]:
@@ -119,7 +130,7 @@ def draft(*choices: dict[str, object]) -> dict[str, object]:
     }
 
 
-GUIDE = {
+GUIDE: dict[str, object] = {
     "title": "컵 속의 곡물",
     "paragraphs": ["한 모금의 여운", "선정 배경과 풍미"],
     "focus": "단맛에 주목해요.",
@@ -135,25 +146,36 @@ class FakeHub:
         self.outputs = iter(outputs)
         self.calls: list[str] = []
         self.embeddings: list[list[str]] = []
-        self.rows: list[RetrievedBean] = []
-        self.limits: list[int] = []
 
     def understand(self, system_prompt: str, user_prompt: str) -> ModelResponse:
         return self.complete_json(system_prompt, user_prompt)
 
     def complete_json(self, system_prompt: str, user_prompt: str) -> ModelResponse:
         self.calls.append(user_prompt)
-        return ModelResponse(json.dumps(next(self.outputs)), TokenUsage(10, 2, 12))
+        try:
+            output = next(self.outputs)
+        except StopIteration:
+            raise AssertionError(f"Unexpected model call #{len(self.calls)}") from None
+        return ModelResponse(json.dumps(output), TokenUsage(10, 2, 12))
 
     def embed_queries(self, texts: Sequence[str]) -> list[list[float]]:
         self.embeddings.append(list(texts))
         return [[1.0] for text in texts]
 
-    def search(self, vector: list[float], *, limit: int) -> list[RetrievedBean]:
-        self.limits.append(limit)
-        return self.rows[:limit]
+    def pipeline(
+        self, items: Catalog, *, knowledge_dir: Path = DEFAULT_KNOWLEDGE_DIR
+    ) -> Pipeline:
+        return Pipeline(
+            items, load_knowledge(knowledge_dir), self, self, self, FakeIndex(items)
+        )
 
-    def pipeline(self, items: Catalog) -> Pipeline:
+
+class FakeIndex:
+    """Return a known order, including ineligible rows, without sharing mutable state."""
+
+    def __init__(self, items: Catalog):
+        self.rows: list[RetrievedBean] = []
+        self.limits: list[int] = []
         for i, b in enumerate(items.values()):
             doc = build(b.product)
             self.rows.append(
@@ -166,4 +188,7 @@ class FakeHub:
                     i / 100,
                 )
             )
-        return Pipeline(items, load_knowledge(), self, self, self, self)
+
+    def search(self, vector: list[float], *, limit: int) -> list[RetrievedBean]:
+        self.limits.append(limit)
+        return self.rows[:limit]

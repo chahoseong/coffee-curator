@@ -10,7 +10,8 @@ from coffee_curator.understanding.models import (
     TokenUsage,
     UnderstandingError,
 )
-from coffee_curator.understanding.service import understand_request
+from coffee_curator.understanding.service import parse_claims, understand_request
+from tests.fixtures.curation import claim, response
 
 
 class _FakeModel:
@@ -159,48 +160,41 @@ def test_understand_request_rejects_empty_query() -> None:
         ("not json", "invalid_json"),
         ("[]", "invalid_json_root"),
         ("{}", "missing_or_invalid_claims"),
+        ('{"claims":[],"summary":"extra"}', "missing_or_invalid_claims"),
+        ('{"claims":[null]}', "invalid_claim_entry"),
+        ('{"claims":[{"id": 99}]}', "invalid_claim_entry"),
         (
-            json.dumps(
-                {
-                    "claims": [
-                        {
-                            "unit": 1,
-                            "epistemic_type": "guess",
-                            "aspect": "goal",
-                            "statement": "x",
-                            "reasoning": "y",
-                        }
-                    ]
-                }
-            ),
-            "invalid_claim",
-        ),
-        (
-            json.dumps(
-                {
-                    "claims": [
-                        {
-                            "unit": 1,
-                            "epistemic_type": "explicit",
-                            "aspect": "goal",
-                            "statement": "  ",
-                            "reasoning": "y",
-                        }
-                    ]
-                }
-            ),
-            "invalid_claim",
+            '{"claims":[{"epistemic_type":"explicit","aspect":"goal","statement":"x","reasoning":"y"}]}',
+            "missing_unit",
         ),
     ],
 )
-def test_understand_request_rejects_malformed_model_output(
+def test_parse_claims_rejects_malformed_envelopes_and_provider_ids(
     raw_content: str, expected_reason: str
 ) -> None:
-    knowledge = load_knowledge(DEFAULT_KNOWLEDGE_DIR)
-    model = _FakeModel(raw_content)
-
     with pytest.raises(UnderstandingError) as exc_info:
-        understand_request("고소한 원두 추천", model, knowledge)
+        parse_claims(raw_content)
+    assert exc_info.value.stage == "parse" and exc_info.value.reason == expected_reason
 
-    assert exc_info.value.stage == "parse"
-    assert exc_info.value.reason == expected_reason
+
+@pytest.mark.parametrize(
+    ("change", "field"),
+    [
+        ({"epistemic_type": "guess"}, "epistemic_type"),
+        ({"statement": "  "}, "statement"),
+        ({"unit": 0}, "unit"),
+        ({"conditions": {"grams": 0}}, "conditions.grams"),
+        ({"conditions": {"max_price": True}}, "conditions.max_price"),
+        ({"conditions": {"decaf": "false"}}, "conditions.decaf"),
+        ({"conditions": {"acidity_max": 6}}, "conditions.acidity_max"),
+        ({"signals": {"body": "unknown"}}, "signals.body"),
+        ({"reference": {"name": "봄날", "policy": "maybe"}}, "reference.policy"),
+    ],
+)
+def test_invalid_second_claim_reports_its_field_without_returning_partial_claims(
+    change: dict[str, object], field: str
+) -> None:
+    with pytest.raises(UnderstandingError) as caught:
+        parse_claims(json.dumps(response(claim(), {**claim(), **change})))
+    assert caught.value.reason == "invalid_claim"
+    assert caught.value.detail and caught.value.detail.startswith(f"2.{field} ")

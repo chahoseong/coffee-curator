@@ -2,26 +2,26 @@
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
 from coffee_curator.evaluation.models import EvaluationError
 from coffee_curator.evaluation.understanding.dataset import (
-    fetch_understanding_dataset_items,
     load_judge_config,
     load_understanding_dataset,
-    sync_understanding_dataset,
 )
 from coffee_curator.evaluation.understanding.models import (
     DEFAULT_UNDERSTANDING_DATASET_PATH,
     DEFAULT_UNDERSTANDING_JUDGE_PATH,
 )
+from coffee_curator.evaluation.understanding.reevaluate import (
+    DEFAULT_REEVAL_DATASET_PATH,
+    DEFAULT_REEVAL_JUDGE_PATH,
+)
 from coffee_curator.knowledge import DEFAULT_KNOWLEDGE_DIR, load_knowledge
 
 
-def test_load_real_dataset_and_judge_config_pass_all_validations() -> None:
+def test_v1_item_ids_and_allowed_inputs_for_each_judge() -> None:
     knowledge = load_knowledge(DEFAULT_KNOWLEDGE_DIR)
     dataset = load_understanding_dataset(
         DEFAULT_UNDERSTANDING_DATASET_PATH, knowledge=knowledge
@@ -33,11 +33,6 @@ def test_load_real_dataset_and_judge_config_pass_all_validations() -> None:
     assert [it.id for it in dataset.items] == [f"U{i:03d}" for i in range(1, 11)]
     assert dataset.items[-1].knowledge_ids == ()
 
-    assert judge_cfg.model == "deepseek-v4-flash"
-    assert judge_cfg.reasoning_effort == "low"
-    assert judge_cfg.temperature == 0.0
-    assert judge_cfg.max_tokens == 8192
-    assert "query" not in judge_cfg.completeness.input_fields
     assert set(judge_cfg.completeness.input_fields) == {"claims", "required"}
     assert set(judge_cfg.validity.input_fields) == {"query", "claims", "knowledge"}
 
@@ -67,54 +62,38 @@ def test_load_judge_config_forbids_query_in_completeness_inputs(tmp_path: Path) 
     assert exc_info.value.reason == "completeness_must_exclude_query"
 
 
-class _FakeLangfuse:
-    def __init__(self) -> None:
-        self.datasets: dict[str, dict[str, Any]] = {}
-        self.items: dict[str, dict[str, Any]] = {}
-
-    def create_dataset(self, **kwargs: Any) -> None:
-        self.datasets[kwargs["name"]] = kwargs
-
-    def create_dataset_item(self, **kwargs: Any) -> None:
-        self.items[kwargs["id"]] = kwargs
-
-    def get_dataset(self, name: str) -> Any:
-        remote_items = [
-            SimpleNamespace(
-                id=item_id,
-                input=entry["input"],
-                expected_output=entry["expected_output"],
-                metadata=entry["metadata"],
-                status="ACTIVE",
-            )
-            for item_id, entry in self.items.items()
-            if entry["dataset_name"] == name
-        ]
-        return SimpleNamespace(items=remote_items, version=None)
-
-
-def test_sync_is_idempotent_and_detects_remote_drift() -> None:
+def test_v2_dataset_and_judge_preserve_scope_and_differ_from_v1() -> None:
     knowledge = load_knowledge(DEFAULT_KNOWLEDGE_DIR)
-    dataset = load_understanding_dataset(
+    v1_ds = load_understanding_dataset(
         DEFAULT_UNDERSTANDING_DATASET_PATH, knowledge=knowledge
     )
-    client = _FakeLangfuse()
+    v2_ds = load_understanding_dataset(DEFAULT_REEVAL_DATASET_PATH, knowledge=knowledge)
 
-    summary1 = sync_understanding_dataset(client, dataset)  # type: ignore[arg-type]
-    summary2 = sync_understanding_dataset(client, dataset)  # type: ignore[arg-type]
-    assert summary1.total_items == 10
-    assert summary2.total_items == 10
-    assert len(client.items) == 10
+    assert v1_ds.version == "v1"
+    assert v2_ds.version == "v2"
+    assert v1_ds.langfuse_name == "coffee-request-understanding-v1"
+    assert v2_ds.langfuse_name == "coffee-request-understanding-v2"
+    assert v1_ds.content_sha256 != v2_ds.content_sha256
+    assert v1_ds.rubric.validity == v2_ds.rubric.validity
+    assert len(v2_ds.items) == 10
+    assert sum(len(it.required) for it in v2_ds.items) == 40
 
-    ordered, _ = fetch_understanding_dataset_items(client, dataset)  # type: ignore[arg-type]
-    assert [it.id for it in ordered] == [
-        dataset.langfuse_item_id(it.id) for it in dataset.items
-    ]
+    for item_v1, item_v2 in zip(v1_ds.items, v2_ds.items, strict=True):
+        assert item_v1.id == item_v2.id
+        assert item_v1.query == item_v2.query
+        assert len(item_v1.required) == len(item_v2.required)
+        assert item_v1.source_url == item_v2.source_url
+        assert item_v1.generation_context == item_v2.generation_context
+        assert item_v1.allowed == item_v2.allowed
+        assert item_v1.unsupported == item_v2.unsupported
+        assert item_v1.knowledge_ids == item_v2.knowledge_ids
 
-    # Mutate remote required item to simulate drift.
-    client.items[dataset.langfuse_item_id("U001")]["expected_output"]["required"] = [
-        "changed"
-    ]
-    with pytest.raises(EvaluationError) as exc_info:
-        fetch_understanding_dataset_items(client, dataset)  # type: ignore[arg-type]
-    assert exc_info.value.reason == "dataset_content_mismatch"
+    v1_judge = load_judge_config(DEFAULT_UNDERSTANDING_JUDGE_PATH)
+    v2_judge = load_judge_config(DEFAULT_REEVAL_JUDGE_PATH)
+    assert v1_judge.model == v2_judge.model == "deepseek-v4-flash"
+    assert v1_judge.reasoning_effort == v2_judge.reasoning_effort == "low"
+    assert v1_judge.temperature == v2_judge.temperature == 0.0
+    assert v1_judge.max_tokens == v2_judge.max_tokens == 8192
+    assert v1_judge.validity == v2_judge.validity
+    assert "query" not in v2_judge.completeness.input_fields
+    assert v1_judge.content_sha256 != v2_judge.content_sha256

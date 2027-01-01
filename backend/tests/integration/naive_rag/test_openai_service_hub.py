@@ -1,4 +1,5 @@
 import json
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import httpx2
@@ -51,7 +52,8 @@ def test_transient_generation_error_retries_and_succeeds(
 ) -> None:
     wait = Mock()
     monkeypatch.setattr(
-        "coffee_curator.recommendation.adapters.openai_service_hub.time.sleep", wait
+        "coffee_curator.recommendation.adapters.openai_service_hub.time",
+        SimpleNamespace(sleep=wait),
     )
     send = Mock(
         side_effect=[

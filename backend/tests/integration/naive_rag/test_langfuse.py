@@ -5,11 +5,9 @@ import sys
 from contextlib import contextmanager
 from typing import Any
 from unittest.mock import Mock
-from uuid import uuid4
 
 import pytest
-from langfuse import Langfuse
-from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
+from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
     InMemorySpanExporter,
 )
@@ -18,25 +16,9 @@ from coffee_curator.log_context import bind_run_id, current_run_id
 from coffee_curator.recommendation.adapters import langfuse as lf_adapter
 from coffee_curator.recommendation.adapters.langfuse import (
     LangfuseTracer,
-    mask_sensitive,
 )
 from coffee_curator.recommendation.models import RecommendationError, RetrievedBean
-
-
-def _in_memory_langfuse(
-    *, release: str = "abc1234"
-) -> tuple[Langfuse, InMemorySpanExporter]:
-    exporter = InMemorySpanExporter()
-    client = Langfuse(
-        public_key=f"pk-lf-test-{uuid4().hex}",
-        secret_key="sk-lf-test-12345678",
-        base_url="http://127.0.0.1:1",
-        tracer_provider=TracerProvider(),
-        span_exporter=exporter,
-        mask=mask_sensitive,
-        release=release,
-    )
-    return client, exporter
+from tests.fixtures.tracing import in_memory_langfuse
 
 
 def _bean(idx: int) -> RetrievedBean:
@@ -91,7 +73,7 @@ def _capture_events() -> Any:
 
 
 def test_traced_recommendation_records_hierarchy_and_all_required_fields() -> None:
-    client, exporter = _in_memory_langfuse(release="abc1234")
+    client, exporter = in_memory_langfuse(release="abc1234")
     embedder, retriever, generator = _adapters()
 
     with LangfuseTracer(
@@ -184,7 +166,7 @@ def test_traced_recommendation_records_hierarchy_and_all_required_fields() -> No
 def test_observation_update_failure_still_closes_span_and_preserves_hierarchy(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    client, exporter = _in_memory_langfuse()
+    client, exporter = in_memory_langfuse()
     embedder, retriever, generator = _adapters()
     original_start = client.start_as_current_observation
 
@@ -238,7 +220,7 @@ def test_observation_update_failure_still_closes_span_and_preserves_hierarchy(
 def test_root_observation_start_failure_skips_child_traces_and_keeps_fallback_run_id(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    client, exporter = _in_memory_langfuse()
+    client, exporter = in_memory_langfuse()
     embedder, retriever, generator = _adapters()
     original_start = client.start_as_current_observation
 
@@ -289,7 +271,7 @@ def test_root_lifecycle_warnings_keep_trace_id_and_restore_context_after_exit(
     expected_warning: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    client, _ = _in_memory_langfuse()
+    client, _ = in_memory_langfuse()
     embedder, retriever, generator = _adapters()
     original_start = client.start_as_current_observation
 
@@ -339,7 +321,7 @@ def test_root_lifecycle_warnings_keep_trace_id_and_restore_context_after_exit(
 def test_start_exit_and_flush_failures_never_duplicate_inner_calls(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    client, _ = _in_memory_langfuse()
+    client, _ = in_memory_langfuse()
     embedder, retriever, generator = _adapters()
     original_start = client.start_as_current_observation
 
@@ -380,7 +362,7 @@ def test_start_exit_and_flush_failures_never_duplicate_inner_calls(
 
 
 def test_recommendation_error_propagates_and_closes_spans_with_error_level() -> None:
-    client, exporter = _in_memory_langfuse()
+    client, exporter = in_memory_langfuse()
     embedder, retriever, generator = _adapters()
     generator.generate.side_effect = RecommendationError(
         "generate", "http_error", status=503
@@ -514,34 +496,8 @@ def test_startup_connection_or_auth_failure_warns_and_falls_back(
     assert any(r.getMessage() == expected_event for r in caplog.records)
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
-    [
-        ("dev@example.com으로 연락주세요", "[REDACTED_EMAIL]으로 연락주세요"),
-        ("이메일dev@example.com입니다", "이메일[REDACTED_EMAIL]입니다"),
-        ("010-0000-0000입니다", "[REDACTED_PHONE]입니다"),
-        ("연락처01012345678로 주세요", "연락처[REDACTED_PHONE]로 주세요"),
-        ("sk-test-0000000000입니다", "[REDACTED_KEY]입니다"),
-        ("키pk-lf-abcdefgh1234로 인증", "키[REDACTED_KEY]로 인증"),
-        ("Bearer secret.token입니다", "Bearer [REDACTED]입니다"),
-        (
-            "https://unspecialty.com/product/detail.html?product_no=1148",
-            "https://unspecialty.com/product/detail.html?product_no=1148",
-        ),
-        (
-            "산미 4/5, 아그트론 98.8, 고도 2,000m, 코코아와 견과류",
-            "산미 4/5, 아그트론 98.8, 고도 2,000m, 코코아와 견과류",
-        ),
-    ],
-)
-def test_mask_sensitive_handles_korean_particles_and_preserves_coffee_data(
-    raw: str, expected: str
-) -> None:
-    assert mask_sensitive(data=raw) == expected
-
-
 def test_mask_sensitive_is_applied_to_exported_langfuse_spans() -> None:
-    client, exporter = _in_memory_langfuse()
+    client, exporter = in_memory_langfuse()
     embedder, retriever, generator = _adapters()
     query = "dev@example.com으로 010-0000-0000입니다 sk-test-0000000000입니다 추천해줘"
 

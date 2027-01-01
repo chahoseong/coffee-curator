@@ -10,18 +10,19 @@ from coffee_curator.recommendation.search.eligibility import (
     no_match,
     violations,
 )
-from coffee_curator.recommendation.search.planning import plan, resolve
+from coffee_curator.recommendation.search.planning import plan
 from coffee_curator.understanding.fields import Conditions
 from tests.fixtures.curation import (
     bean,
     catalog,
     claim,
     parsed,
-    target,
 )
 
 
-def test_offer_requires_both_product_status_and_same_variant() -> None:
+def test_offers_require_a_listed_product_and_sellable_options_with_valid_prices() -> (
+    None
+):
     v = {"option": "1kg", "price": 49000, "available": True, "selling": True}
     av = {
         "listed": True,
@@ -67,7 +68,13 @@ def test_no_missing_data_can_satisfy_required_attribute() -> None:
     b = bean()
     p = replace(b.product, sensory=None, roasting=None, curation=None)
     conditions = Conditions(decaf=False, acidity_max=2, body_min=3, roast=["Dark"])
-    assert len(violations(replace(b, product=p), conditions)) == 5
+    assert set(violations(replace(b, product=p), conditions)) == {
+        "카페인 조건",
+        "원천 큐레이션 없음",
+        "로스팅",
+        "산미",
+        "바디감",
+    }
     assert not violations(bean(decaf=False), conditions)
     assert violations(bean(decaf=True), conditions)
 
@@ -109,61 +116,51 @@ def test_required_attributes_match_whole_terms_on_one_component() -> None:
         assert violations(item, condition), condition
 
 
-def test_filter_by_role_not_by_surface_words() -> None:
-    items = catalog(bean(), bean(2, decaf=False))
-    soft = parsed("디카페인 제외", claim("means", conditions={"decaf": False}))
-    hard = parsed("고소하게", claim("required", conditions={"decaf": False}))
-    assert len(eligible(plan(soft, items), items).options) == 2
-    assert list(eligible(plan(hard, items), items).options) == ["11:2"]
-
-
-def test_reference_requires_a_unique_full_name_and_consistent_roaster() -> None:
-    item = bean(name="플레이어")
-    item = replace(
-        item,
-        english="Player",
-        product=replace(item.product, roastery=Roastery("STEAMERS", "스티머스 커피")),
+@pytest.mark.parametrize(
+    ("decaf", "expected"),
+    [(None, {"11:1", "11:2", "11:3"}), (True, {"11:2"}), (False, {"11:3"})],
+)
+def test_explicit_caffeine_filter_excludes_unknown_values(
+    decaf: bool | None, expected: set[str]
+) -> None:
+    items = catalog(bean(), bean(2, decaf=True), bean(3, decaf=False))
+    request = plan(
+        parsed(
+            "100g 한 봉지", claim("required", conditions={"decaf": decaf, "grams": 100})
+        ),
+        items,
     )
-    items = catalog(item)
-    for name in (
-        "플레이어",
-        "Player",
-        item.sale_name,
-        "스티머스 플레이어",
-        "스티머스 커피 플레이어",
-    ):
-        assert resolve(name, items) == item
-    for name in (
-        "플레이",
-        "플레이어 라이트",
-        "가상의 원두 플레이어 실버",
-        "클라리멘토 플레이어",
-    ):
-        assert resolve(name, items) is None
-    other = bean(2, name="플레이어")
-    items = catalog(item, other)
-    assert resolve("플레이어", items) is None
-    assert resolve("스티머스 플레이어", items) == item
-    reference = {**target("플레이어"), "conditions": {"roaster": "클라리멘토"}}
-    request = plan(parsed("스티머스 플레이어", reference), catalog(item))
-    assert request.reference is None and request.clarification
+    assert set(eligible(request, items).options) == expected
 
 
-def test_resolve_ambiguous_reference_without_guessing() -> None:
-    first = bean(1, name="봄 블렌드")
-    second = bean(2, name="봄 블렌드 라이트")
-    items = catalog(first, second)
-    assert resolve("봄블렌드", items) == first
-    assert resolve("블렌드", items) is None
-    numbered = bean(3, name="#12 케냐 니에리 워시드")
-    assert resolve("케냐 니에리 워시드", catalog(numbered)) == numbered
-    assert plan(parsed("그런 맛", target("외부원두")), items).clarification
+def test_mentioning_decaf_does_not_create_a_filter() -> None:
+    items = catalog(bean(), bean(2, decaf=True), bean(3, decaf=False))
+    request = plan(
+        parsed("디카페인 여부는 무관", claim("permission", conditions={"decaf": True})),
+        items,
+    )
+    assert request.conditions.decaf is None
+    assert eligible(request, items).options.keys() == items.keys()
 
 
-def test_unit_identity_is_separate_from_product_identity() -> None:
-    from coffee_curator.ingestion.documents import build_units
+@pytest.mark.parametrize(
+    ("limit", "grams"),
+    [(18999, []), (19000, [100]), (21999, [100]), (22000, [100, 200])],
+)
+def test_per_200g_price_limit_is_inclusive_for_each_size(
+    limit: int, grams: list[int]
+) -> None:
+    matches = matching_offers(bean(), Conditions(per_grams=200, max_price=limit))
+    assert [o.grams for o in matches] == grams
 
-    (doc,) = build_units(bean().product)
-    other = replace(doc, unit="story:2")
-    assert doc.id != other.id and doc.unit_id != other.unit_id
-    assert (doc.product_no, doc.code) == (other.product_no, other.code)
+
+@pytest.mark.parametrize(
+    ("acidity", "body", "reasons"), [(2, 3, []), (1, 3, ["산미"]), (2, 4, ["바디감"])]
+)
+def test_sensory_thresholds_are_inclusive(
+    acidity: int, body: int, reasons: list[str]
+) -> None:
+    assert (
+        violations(bean(body=3), Conditions(acidity_max=acidity, body_min=body))
+        == reasons
+    )

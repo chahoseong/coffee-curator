@@ -2,7 +2,7 @@ from dataclasses import replace
 from decimal import Decimal
 
 from coffee_curator.ingestion import models as m
-from coffee_curator.ingestion.documents import build
+from coffee_curator.ingestion.documents import build, build_units
 
 
 def bean() -> m.CoffeeProduct:
@@ -97,3 +97,10 @@ def test_blend_preserves_each_lot_and_every_curation_paragraph_in_order() -> Non
     assert text.endswith(
         "소개 문구:\nHeading\n\n상품 설명:\n Paragraph one \nParagraph two\n\n스토리:\nPart 1\nLine A\nLine B\nPart 2\nEnding"
     )
+
+
+def test_unit_identity_is_separate_from_product_identity() -> None:
+    (doc,) = build_units(bean())
+    other = replace(doc, unit="story:2")
+    assert doc.id != other.id and doc.unit_id != other.unit_id
+    assert (doc.product_no, doc.code) == (other.product_no, other.code)
