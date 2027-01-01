@@ -67,6 +67,14 @@ Langfuse는 선택 사항입니다. 기본값은 `LANGFUSE_TRACING_ENABLED=false
 uv run --project backend --locked --env-file .env coffee-curator curate "아침에 우유와 함께 마실 고소한 원두" --json
 ```
 
+웹, `curate`, `understand`, `evaluate-understanding`은 같은 요청 이해 모델 어댑터와 프롬프트를 사용합니다. 요청 이해만 확인하려면 아래 명령을 실행하세요. 채팅 모델을 한 번 호출합니다.
+
+```powershell
+uv run --project backend --locked --env-file .env coffee-curator understand "진한 맛은 좋지만 쓴맛은 부담스러워요. 강배전이 좋을까요?" --json
+```
+
+[공통 요청 이해와 단계별 검증 기록](docs/request-understanding.md)에서 v2 평가 실행법과 실행 ID별 진단 방법을 확인할 수 있습니다. 모델이 조건을 누락하거나 잘못 분류할 수 있으므로 디카페인 여부와 같은 필수 조건은 판매처 정보에서도 확인하세요.
+
 다음 검사는 `backend/`에서 실행합니다. 전체 테스트에는 격리된 PostgreSQL·Weaviate 컨테이너를 띄울 수 있는 Docker 환경이 필요합니다. 모델 응답은 테스트 대역을 사용합니다.
 
 ```powershell

@@ -3,6 +3,7 @@
 import json
 from collections.abc import Sequence
 from contextlib import contextmanager
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -25,12 +26,14 @@ from coffee_curator.knowledge import (
     KnowledgeUnit,
     load_knowledge,
 )
+from coffee_curator.tracing import Trace
 from coffee_curator.understanding.models import (
     ModelResponse,
     TokenUsage,
     UnderstandingClaim,
     UnderstandingError,
 )
+from tests.fixtures.curation import FakeHub, bean, catalog, draft
 
 
 class _DummyObs:
@@ -201,9 +204,9 @@ class _ScriptedJudge:
         return self._val.pop(0)
 
 
-def test_runner_enforces_input_isolation_handles_partial_failure_and_unscoreable() -> (
-    None
-):
+def test_runner_enforces_input_isolation_handles_partial_failure_and_unscoreable(
+    tmp_path: Path,
+) -> None:
     knowledge = load_knowledge(DEFAULT_KNOWLEDGE_DIR)
     dataset = load_understanding_dataset(
         DEFAULT_UNDERSTANDING_DATASET_PATH, knowledge=knowledge
@@ -216,9 +219,11 @@ def test_runner_enforces_input_isolation_handles_partial_failure_and_unscoreable
         {
             "claims": [
                 {
+                    "unit": 1,
                     "epistemic_type": "explicit",
                     "aspect": "preference",
                     "statement": "고소한 풍미를 원한다.",
+                    "signals": {"keywords": ["고소"]},
                     "evidence_quotes": ["고소하고"],
                     "knowledge_ids": [
                         "SEN-07",
@@ -236,6 +241,7 @@ def test_runner_enforces_input_isolation_handles_partial_failure_and_unscoreable
         {
             "claims": [
                 {
+                    "unit": 1,
                     "epistemic_type": "explicit",
                     "aspect": "goal",
                     "statement": "아이스라테용 원두를 찾는다.",
@@ -334,6 +340,29 @@ def test_runner_enforces_input_isolation_handles_partial_failure_and_unscoreable
         assert "82cook.com" not in combined  # U001 source_url
         assert "expected_output" not in combined
         assert "generation_context" not in combined
+
+    generation = client.observations[0]
+    assert generation["name"] == "request-understanding"
+    source = generation["output"]
+    for name in ("completeness-judge", "validity-judge"):
+        seen = next(x for x in client.observations if x["name"] == name)
+        assert seen["input"]["claims"][0]["signals"] == {"keywords": ["고소"]}
+
+    writer = FakeHub(draft())
+    pipeline = writer.pipeline(catalog(bean()))
+    pipeline.interpreter = model
+    trace = Trace(directory=tmp_path)
+    pipeline.recommend(source["query"], trace)
+    assert model.received_prompts[-1] == model.received_prompts[0]
+    assert (
+        generation["metadata"]["prompt_sha256"]
+        == trace.data["understanding"]["prompt_sha256"]
+    )
+    assert (
+        source
+        == trace.data["understanding"]["output"]
+        == json.loads(writer.calls[0])["understanding"]
+    )
 
     # 2. Validity Judge receives union of dataset knowledge_ids AND system-cited knowledge_ids (U001: SEN-07, SEN-08 + DRK-01).
     assert judge.validity_knowledge_ids_seen[0] == ["SEN-07", "SEN-08", "DRK-01"]

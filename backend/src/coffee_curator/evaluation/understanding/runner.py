@@ -10,8 +10,14 @@ from langfuse import Evaluation, Langfuse
 from langfuse.experiment import ExperimentItem, ExperimentItemResult
 
 from ...knowledge import KnowledgeRepository
-from ...understanding.models import RequestUnderstanding, TokenUsage, UnderstandingError
+from ...understanding.models import (
+    SCHEMA_VERSION,
+    RequestUnderstanding,
+    TokenUsage,
+    UnderstandingError,
+)
 from ...understanding.ports import RequestUnderstandingModel
+from ...understanding.prompt import PROMPT_SHA256
 from ...understanding.service import understand_request
 from ..adapters.langfuse import langfuse_sdk_version
 from ..models import EvaluationError
@@ -27,7 +33,7 @@ from .ports import UnderstandingJudge
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_UNDERSTANDING_EXPERIMENT_NAME = "request-understanding-baseline"
+DEFAULT_UNDERSTANDING_EXPERIMENT_NAME = "request-understanding-units-v1"
 
 type UnderstandingProgressCallback = Callable[
     [int, int, UnderstandingItemOutcome], None
@@ -188,7 +194,8 @@ def run_understanding_evaluation(
             version=version,
         ) as obs:
             try:
-                result = understand_request(query, model, knowledge)
+                record: dict[str, object] = {}
+                result = understand_request(query, model, knowledge, record=record)
                 understanding_by_q[question_id] = result
                 task_records[question_id] = {
                     "system_status": "ok",
@@ -200,6 +207,7 @@ def run_understanding_evaluation(
                     output=output_dict,
                     metadata={
                         "question_id": question_id,
+                        "prompt_sha256": PROMPT_SHA256,
                         "claim_count": len(result.claims),
                         "explicit_count": len(result.explicit_claims),
                         "inferred_count": len(result.inferred_claims),
@@ -244,6 +252,7 @@ def run_understanding_evaluation(
                         "kind": exc.kind,
                         "reason": exc.reason,
                         "http_status": exc.status,
+                        "invalid_field": record.get("invalid_field"),
                     },
                     level="ERROR",
                     status_message=exc.reason,
@@ -552,6 +561,8 @@ def run_understanding_evaluation(
         return evals
 
     experiment_metadata: dict[str, str] = {
+        "understanding_schema": SCHEMA_VERSION,
+        "understanding_prompt_sha256": PROMPT_SHA256,
         "git_commit": version,
         "dataset_name": dataset.langfuse_name,
         "dataset_version": dataset.version,

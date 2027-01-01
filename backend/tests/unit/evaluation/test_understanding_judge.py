@@ -16,8 +16,10 @@ from coffee_curator.evaluation.understanding.judge import (
 from coffee_curator.evaluation.understanding.models import (
     DEFAULT_UNDERSTANDING_JUDGE_PATH,
 )
+from coffee_curator.evaluation.understanding.reevaluate import _reconstruct_claims
 from coffee_curator.knowledge import DEFAULT_KNOWLEDGE_DIR, load_knowledge
 from coffee_curator.understanding.models import UnderstandingClaim
+from tests.fixtures.curation import claim, parsed, target
 
 
 def _sample_claims() -> tuple[UnderstandingClaim, ...]:
@@ -278,3 +280,59 @@ def test_judge_computes_exact_scores_and_preserves_zero_score_distinct_from_fail
     assert val.status == "scored"
     assert val.score == pytest.approx(0.0)
     assert val.llm_calls == 1
+
+
+def test_structured_judgments_round_trip_and_reach_both_judges() -> None:
+    cfg = load_judge_config(DEFAULT_UNDERSTANDING_JUDGE_PATH)
+    query = "디카페인만 200g으로 새벽별도 포함해 줘"
+    claims = parsed(
+        query,
+        claim(
+            "required",
+            "디카페인 200g만 원한다",
+            conditions={"decaf": False, "grams": 300},
+            evidence_quotes=["원문 구절"],
+            reasoning="논거",
+            knowledge_ids=["SEN-07"],
+        ),
+        target("새벽별", "include"),
+        claim(
+            "domain_interpretation",
+            "해석 후보",
+            epistemic_type="inferred",
+            signals={"body": "higher"},
+        ),
+        claim(
+            "missing_info",
+            "대상 불확실",
+            unit=2,
+            epistemic_type="uncertain",
+            question="어느 상품인가요?",
+        ),
+    ).claims
+    assert _reconstruct_claims([c.to_dict() for c in claims], question_id="Q") == claims
+    completeness = build_completeness_prompt(
+        cfg, rubric="충실성", required=("디카페인을 요구함",), claims=claims
+    )
+    validity = build_validity_prompt(
+        cfg,
+        rubric="타당성",
+        query=query,
+        claims=claims,
+        knowledge_units=load_knowledge().select(["SEN-07"]),
+    )
+    for prompt in (completeness, validity):
+        for phrase in (
+            '"aspect": "required"',
+            '"decaf": false',
+            '"grams": 300',
+            "디카페인 200g만 원한다",
+            '"policy": "include"',
+            '"body": "higher"',
+            '"unit": 2',
+            "어느 상품인가요?",
+            "구조화된 값과 충돌",
+        ):
+            assert phrase in prompt
+    for private in (query, "원문 구절", "논거", "SEN-07"):
+        assert private not in completeness and private in validity

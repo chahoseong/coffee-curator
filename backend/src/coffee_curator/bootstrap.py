@@ -15,6 +15,9 @@ from .recommendation.mediation.adapters.openai_service_hub import OpenAIServiceH
 from .recommendation.pipeline import Pipeline
 from .recommendation.search.service import SearchConfig
 from .tracing import CACHE, Trace
+from .understanding.adapters.openai_service_hub import (
+    OpenAIServiceHub as UnderstandingHub,
+)
 from .understanding.adapters.openai_service_hub import RequestPacer
 
 if TYPE_CHECKING:
@@ -48,19 +51,22 @@ def runtime(
     catalog = load_catalog()
     pacer = RequestPacer(request_delay)
     with ExitStack() as stack:
-
-        def hub(name: str | None) -> OpenAIServiceHub:
-            return stack.enter_context(
-                OpenAIServiceHub.from_environment(
-                    model=name,
-                    reasoning_effort=reasoning_effort,
-                    pacer=pacer,
-                    max_tokens=max_tokens,
-                )
+        writer = stack.enter_context(
+            OpenAIServiceHub.from_environment(
+                model=model,
+                reasoning_effort=reasoning_effort,
+                pacer=pacer,
+                max_tokens=max_tokens,
             )
-
-        writer = hub(model)
-        reader = hub(understanding_model) if understanding_model else writer
+        )
+        reader = stack.enter_context(
+            UnderstandingHub.from_environment(
+                model=understanding_model or model,
+                reasoning_effort=reasoning_effort,
+                pacer=pacer,
+                max_tokens=max_tokens,
+            )
+        )
         pipeline = Pipeline(
             catalog,
             repo,

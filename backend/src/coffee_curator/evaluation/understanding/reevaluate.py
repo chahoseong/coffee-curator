@@ -178,6 +178,17 @@ def _reconstruct_claims(
                 kind="data",
                 detail=f"{question_id}#{idx}",
             )
+        if "unit" in entry:
+            try:
+                claims.append(UnderstandingClaim.model_validate_json(json.dumps(entry)))
+            except ValueError as exc:
+                raise EvaluationError(
+                    "load_experiment",
+                    "invalid_saved_claim_entry",
+                    kind="data",
+                    detail=f"{question_id}#{idx}",
+                ) from exc
+            continue
         raw_id = entry.get("id", idx)
         claim_id = (
             raw_id if isinstance(raw_id, int) and not isinstance(raw_id, bool) else idx

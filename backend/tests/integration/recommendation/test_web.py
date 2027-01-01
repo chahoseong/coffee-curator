@@ -9,7 +9,15 @@ from coffee_curator import bootstrap, cli
 from coffee_curator.bootstrap import Runtime
 from coffee_curator.tracing import Trace
 from coffee_curator.web.app import create_app
-from tests.fixtures.curation import GUIDE, FakeHub, bean, catalog, draft
+from tests.fixtures.curation import (
+    GUIDE,
+    FakeHub,
+    bean,
+    catalog,
+    claim,
+    draft,
+    response,
+)
 
 
 def fixture(hub: FakeHub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Runtime:
@@ -22,12 +30,16 @@ def test_api_card_detail_snapshot_and_retry(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     hub = FakeHub(
-        {"context": "블랙"},
+        response(claim("drinking_context", "블랙")),
         draft(),
         GUIDE,
-        {"context": "블랙"},
+        response(claim("drinking_context", "블랙")),
         "bad response",
-        {"question": "취향이 궁금해요."},
+        response(
+            claim(
+                "missing_info", epistemic_type="uncertain", question="취향이 궁금해요."
+            )
+        ),
     )
     service = fixture(hub, monkeypatch, tmp_path)
     monkeypatch.setattr(service, "readings", tmp_path / "cache")
@@ -60,7 +72,12 @@ def test_api_card_detail_snapshot_and_retry(
 def test_cli_and_api_share_contract(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    hub = FakeHub({"context": "드립"}, draft(), {"context": "드립"}, draft())
+    hub = FakeHub(
+        response(claim("drinking_context", "드립")),
+        draft(),
+        response(claim("drinking_context", "드립")),
+        draft(),
+    )
     runtime = fixture(hub, monkeypatch, tmp_path)
     monkeypatch.setattr(bootstrap, "runtime", lambda **kwargs: nullcontext(runtime))
     assert cli.main(["curate", "드립", "--json"]) == 0

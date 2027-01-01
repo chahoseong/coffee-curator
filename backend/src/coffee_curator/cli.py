@@ -122,8 +122,8 @@ def _parser() -> argparse.ArgumentParser:
     curate_parser.add_argument(
         "--max-tokens",
         type=int,
-        default=8192,
-        help="Maximum completion tokens for interpretation and mediation calls (default: 8192).",
+        default=4096,
+        help="Maximum completion tokens for interpretation and mediation calls (default: 4096).",
     )
     curate_parser.add_argument(
         "--top-k",
@@ -332,7 +332,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     eval_understanding_parser.add_argument(
         "--name",
-        default="request-understanding-baseline",
+        default=None,
         help="Experiment name shown in Langfuse.",
     )
     eval_understanding_parser.add_argument(
@@ -789,13 +789,19 @@ def _run_understand(args: argparse.Namespace) -> int:
         print()
         print(f"[{title}]")
         for claim in claims:
-            tags: list[str] = [claim.aspect]
+            tags: list[str] = [f"unit={claim.unit}", claim.aspect]
             if claim.missing_info_cause:
                 tags.append(f"cause={claim.missing_info_cause}")
             if claim.knowledge_ids:
                 tags.append(f"knowledge={','.join(claim.knowledge_ids)}")
             print(f"  {claim.id}. {claim.statement} ({'; '.join(tags)})")
             print(f"     근거: {claim.reasoning}")
+            fields = claim.model_dump(
+                exclude_defaults=True,
+                include={"signals", "conditions", "reference", "question"},
+            )
+            if fields:
+                print("    ", json.dumps(fields, ensure_ascii=False))
     return 0
 
 
@@ -814,7 +820,10 @@ def _run_evaluate_understanding(args: argparse.Namespace) -> int:
     )
     from .evaluation.understanding.judge import OpenAIServiceHubUnderstandingJudge
     from .evaluation.understanding.models import UnderstandingItemOutcome
-    from .evaluation.understanding.runner import run_understanding_evaluation
+    from .evaluation.understanding.runner import (
+        DEFAULT_UNDERSTANDING_EXPERIMENT_NAME,
+        run_understanding_evaluation,
+    )
     from .knowledge import KnowledgeError, load_knowledge
     from .understanding.adapters.openai_service_hub import (
         OpenAIServiceHub as UnderstandingHub,
@@ -884,7 +893,8 @@ def _run_evaluate_understanding(args: argparse.Namespace) -> int:
                         model=understanding_hub,
                         judge=judge,
                         version=app_version,
-                        experiment_name=args.name,
+                        experiment_name=args.name
+                        or DEFAULT_UNDERSTANDING_EXPERIMENT_NAME,
                         run_name=args.run_name,
                         description=args.description,
                         limit=args.limit,

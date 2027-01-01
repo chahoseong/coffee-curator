@@ -3,13 +3,14 @@ from dataclasses import dataclass, field
 from ..catalog.repository import Catalog
 from ..knowledge import KnowledgeRepository
 from ..tracing import Trace
-from ..understanding.intent import PROMPT, Intent, guides
+from ..understanding.ports import RequestUnderstandingModel
+from ..understanding.service import understand_request
 from .mediation.ports import BatchQueryEmbedder, MediationChatModel
 from .mediation.service import mediate
 from .ports import BeanRetriever
 from .result import Result
 from .search.eligibility import no_match
-from .search.planning import mentions, plan
+from .search.planning import plan
 from .search.service import SearchConfig, search
 
 
@@ -17,7 +18,7 @@ from .search.service import SearchConfig, search
 class Pipeline:
     catalog: Catalog
     knowledge: KnowledgeRepository
-    interpreter: MediationChatModel
+    interpreter: RequestUnderstandingModel
     writer: MediationChatModel
     embedder: BatchQueryEmbedder
     vector: BeanRetriever
@@ -45,31 +46,25 @@ class Pipeline:
             return result
 
     def _recommend(self, query: str, trace: Trace) -> Result:
-        intent = trace.generate(
+        with trace.span(
             "understanding",
-            self.interpreter,
-            PROMPT,
-            {
-                "guides": guides(self.knowledge),
-                "mentioned_names": [
-                    bean.product.name for bean in mentions(query, self.catalog)
-                ],
-                "request": query,
-            },
-            Intent,
-        )
-        request = plan(query, intent, self.catalog)
-        trace.data["resolved_conditions"] = request.intent.conditions.model_dump(
-            exclude_defaults=True
-        )
-        trace.data["reference"] = request.reference.id if request.reference else None
+            {"query": query, "knowledge_sha256": self.knowledge.content_sha256},
+            "generation",
+            self.interpreter.model_name,
+        ) as record:
+            understanding = understand_request(
+                query, self.interpreter, self.knowledge, record=record
+            )
+        with trace.span(
+            "planning", {"claims": [c.id for c in understanding.claims]}
+        ) as planning:
+            request = plan(understanding, self.catalog)
+            planning.update(request.describe())
         if request.clarification:
             return Result(
                 run_id=trace.id, mode="clarify", summary=request.clarification
             )
-        with trace.span(
-            "retrieval", request.intent.model_dump(exclude_defaults=True), "retriever"
-        ) as record:
+        with trace.span("retrieval", request.describe(), "retriever") as record:
             found = search(
                 request, self.config, self.catalog, self.embedder, self.vector, trace
             )

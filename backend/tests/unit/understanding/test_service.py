@@ -36,6 +36,7 @@ def test_understand_request_parses_grounded_claims_and_separates_layers() -> Non
     payload = {
         "claims": [
             {
+                "unit": 1,
                 "epistemic_type": "explicit",
                 "aspect": "goal",
                 "statement": "아이스라테용 원두를 찾고 있다.",
@@ -45,6 +46,7 @@ def test_understand_request_parses_grounded_claims_and_separates_layers() -> Non
                 "missing_info_cause": None,
             },
             {
+                "unit": 1,
                 "epistemic_type": "inferred",
                 "aspect": "domain_interpretation",
                 "statement": "우유 첨가로 향미 지각이 달라지므로 드립 선호를 라테에 그대로 적용하기 어렵다.",
@@ -57,6 +59,7 @@ def test_understand_request_parses_grounded_claims_and_separates_layers() -> Non
                 "missing_info_cause": None,
             },
             {
+                "unit": 1,
                 "epistemic_type": "uncertain",
                 "aspect": "missing_info",
                 "statement": "아이스라테에서도 산미를 원하는지는 알 수 없다.",
@@ -98,13 +101,12 @@ def test_understand_request_parses_grounded_claims_and_separates_layers() -> Non
     assert val_claim["reasoning"] == result.claims[1].reasoning
 
 
-def test_understand_request_deduplicates_exact_statements_and_flags_unknown_knowledge() -> (
-    None
-):
+def test_preserve_repeated_statements_and_flag_unknown_knowledge() -> None:
     knowledge = load_knowledge(DEFAULT_KNOWLEDGE_DIR)
     payload = {
         "claims": [
             {
+                "unit": 1,
                 "epistemic_type": "explicit",
                 "aspect": "goal",
                 "statement": "  콜드브루용   원두를 찾는다. ",
@@ -114,6 +116,7 @@ def test_understand_request_deduplicates_exact_statements_and_flags_unknown_know
                 "missing_info_cause": None,
             },
             {
+                "unit": 1,
                 "epistemic_type": "explicit",
                 "aspect": "goal",
                 "statement": "콜드브루용 원두를 찾는다.",
@@ -128,9 +131,9 @@ def test_understand_request_deduplicates_exact_statements_and_flags_unknown_know
 
     result = understand_request("콜드브루 원두 추천", model, knowledge)
 
-    assert len(result.claims) == 1
+    assert len(result.claims) == 2
     assert result.claims[0].id == 1
-    assert result.claims[0].statement == "콜드브루용 원두를 찾는다."
+    assert result.claims[0].statement == "콜드브루용   원두를 찾는다."
     # Unknown ID is preserved on the claim for honest evaluation and tracked separately.
     assert result.claims[0].knowledge_ids == ("DRK-03", "FAKE-99")
     assert result.cited_knowledge_ids == ("DRK-03",)
@@ -161,6 +164,7 @@ def test_understand_request_rejects_empty_query() -> None:
                 {
                     "claims": [
                         {
+                            "unit": 1,
                             "epistemic_type": "guess",
                             "aspect": "goal",
                             "statement": "x",
@@ -169,13 +173,14 @@ def test_understand_request_rejects_empty_query() -> None:
                     ]
                 }
             ),
-            "invalid_epistemic_type",
+            "invalid_claim",
         ),
         (
             json.dumps(
                 {
                     "claims": [
                         {
+                            "unit": 1,
                             "epistemic_type": "explicit",
                             "aspect": "goal",
                             "statement": "  ",
@@ -184,7 +189,7 @@ def test_understand_request_rejects_empty_query() -> None:
                     ]
                 }
             ),
-            "empty_claim_statement",
+            "invalid_claim",
         ),
     ],
 )

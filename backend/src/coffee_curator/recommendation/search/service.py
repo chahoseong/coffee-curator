@@ -1,6 +1,6 @@
 """Collapse hits to products, preserving route, goal and original evidence."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from ...catalog.repository import Bean, Catalog, compact
 from ...ingestion.documents import build
@@ -9,7 +9,7 @@ from ..mediation.models import MediationError
 from ..mediation.ports import BatchQueryEmbedder
 from ..models import RecommendationError
 from ..ports import BeanRetriever
-from .eligibility import Scope, eligible
+from .eligibility import Scope, eligible, violations
 from .planning import Query, SearchRequest
 
 
@@ -43,7 +43,7 @@ def direct(q: Query, b: Bean, ref: Bean | None) -> dict[str, list[str]]:
     for axis in ("acidity", "body", "fermentation"):
         val = getattr(p.sensory, axis, None)
         base = getattr(ref.product.sensory, axis, None) if ref else None
-        pref = getattr(q.goal, axis)
+        pref = getattr(q.signals, axis)
         if val and (
             (pref == "low" and val <= 2)
             or (pref == "high" and val >= 4)
@@ -56,16 +56,12 @@ def direct(q: Query, b: Bean, ref: Bean | None) -> dict[str, list[str]]:
             )
         ):
             hits[axis] = [axis]
-    if (
-        q.goal.roast
-        and p.roasting
-        and compact(q.goal.roast) == compact(p.roasting.roast_level or "")
-    ):
-        hits["roast"] = ["roast"]
-    if q.goal.preferred_grams and any(
-        o.grams == q.goal.preferred_grams for o in b.offers
-    ):
-        hits["grams"] = ["offers"]
+    fields = q.conditions.model_dump(exclude_defaults=True)
+    if fields and not violations(b, q.conditions):
+        for key in fields:
+            hits[key] = [
+                "offers" if key in ("grams", "max_price", "per_grams") else key
+            ]
     return hits
 
 
@@ -152,7 +148,7 @@ def search(
         "eligible": ids,
         "units": {pid: doc.unit_id for pid, doc in units.items()},
         "excluded": scope.excluded,
-        "queries": [asdict(q) for q in request.queries],
+        "queries": [q.describe() for q in request.queries],
     }
     if len(ids) <= config.limit and sum(lengths.values()) <= config.max_chars:
         report.update(mode="all" if ids else "none", selected=ids)
@@ -174,19 +170,36 @@ def search(
         except (RecommendationError, MediationError) as e:
             report["vector_failure"] = e.reason
             degraded = True
+    # A soft price/weight match must be on an option the user can actually get.
+    candidates = {pid: replace(catalog[pid], offers=scope.options[pid]) for pid in ids}
+    matches = {
+        q.claim_id: {
+            pid: hit
+            for pid in ids
+            if (hit := direct(q, candidates[pid], request.reference))
+        }
+        for q in request.queries
+    }
+    avoid = [matches[q.claim_id] for q in request.queries if q.source == "avoidance"]
+    penalties = {pid: sum(len(group.get(pid, {})) for group in avoid) for pid in ids}
+    positive = [
+        q
+        for kind in ("direct", "hypothesis")
+        for q in request.queries
+        if q.source == kind
+    ]
     orders = []
-    matches = []
-    for q in request.queries:
+    for q in positive:
         ranks = dense.get(q.text, {})
-        hits = {pid: direct(q, catalog[pid], request.reference) for pid in ids}
-        matches.append({k: v for k, v in hits.items() if v})
+        hits = matches[q.claim_id]
         order = sorted(
-            (pid for pid in ids if not (q.text and degraded) or hits[pid]),
+            (pid for pid in ids if not (q.text and degraded) or pid in hits),
             key=lambda pid: (
-                -len(hits[pid]),
+                -len(hits.get(pid, {})),
+                penalties[pid],
                 -sum(
                     any(loc.startswith(("F", "H", "S", "D")) for loc in locations)
-                    for locations in hits[pid].values()
+                    for locations in hits.get(pid, {}).values()
                 ),
                 ranks.get(pid, (len(ids) + 1, None))[0],
                 min(o.price for o in scope.options[pid]),
@@ -194,6 +207,17 @@ def search(
             ),
         )
         orders.append(order)
+    if not positive:
+        orders.append(
+            sorted(
+                ids,
+                key=lambda pid: (
+                    penalties[pid],
+                    min(o.price for o in scope.options[pid]),
+                    pid,
+                ),
+            )
+        )
     # Reserve space within the same limits, without changing the rankings.
     required = request.requested_reference_id
     selection_orders = orders
@@ -207,6 +231,12 @@ def search(
     report.update(
         mode="hybrid" if dense else "direct",
         matches=matches,
+        ranking_claims=[q.claim_id for q in positive],
+        semantic_claims=[q.claim_id for q in positive if q.text in dense],
+        avoidance_claims=[
+            q.claim_id for q in request.queries if q.source == "avoidance"
+        ],
+        avoidance_hits=penalties,
         rankings=orders,
         selected=selected,
     )

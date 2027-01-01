@@ -10,8 +10,14 @@ from coffee_curator.recommendation.search.eligibility import (
     violations,
 )
 from coffee_curator.recommendation.search.planning import plan, resolve
-from coffee_curator.understanding.intent import Conditions, Goal, Intent
-from tests.fixtures.curation import bean, catalog
+from coffee_curator.understanding.fields import Conditions
+from tests.fixtures.curation import (
+    bean,
+    catalog,
+    claim,
+    parsed,
+    target,
+)
 
 
 def test_offer_requires_both_product_status_and_same_variant() -> None:
@@ -44,8 +50,10 @@ def test_do_not_mix_price_and_weight_or_assume_a_unit_price() -> None:
 def test_suggest_only_checked_alternative_size() -> None:
     items = catalog(bean())
     req = plan(
-        "150g 한 봉지에 만원",
-        Intent(conditions=Conditions(grams=150, max_price=10000)),
+        parsed(
+            "150g 한 봉지에 만원",
+            claim("required", conditions={"grams": 150, "max_price": 10000}),
+        ),
         items,
     )
     scope = eligible(req, items)
@@ -63,11 +71,12 @@ def test_no_missing_data_can_satisfy_required_attribute() -> None:
     assert violations(bean(decaf=True), conditions)
 
 
-def test_ignore_unsolicited_caffeine_filter_preserve_explicit_requirement() -> None:
-    items = catalog(bean())
-    raw = Intent(conditions=Conditions(decaf=False), goals=[Goal(experience="고소함")])
-    assert eligible(plan("고소하게", raw, items), items).options
-    assert not eligible(plan("디카페인 제외", raw, items), items).options
+def test_filter_by_role_not_by_surface_words() -> None:
+    items = catalog(bean(), bean(2, decaf=False))
+    soft = parsed("디카페인 제외", claim("means", conditions={"decaf": False}))
+    hard = parsed("고소하게", claim("required", conditions={"decaf": False}))
+    assert len(eligible(plan(soft, items), items).options) == 2
+    assert list(eligible(plan(hard, items), items).options) == ["11:2"]
 
 
 def test_resolve_ambiguous_reference_without_guessing() -> None:
@@ -76,7 +85,7 @@ def test_resolve_ambiguous_reference_without_guessing() -> None:
     items = catalog(first, second)
     assert resolve("봄블렌드", items) == first
     assert resolve("블렌드", items) is None
-    assert plan("그런 맛", Intent(reference="외부원두"), items).clarification
+    assert plan(parsed("그런 맛", target("외부원두")), items).clarification
 
 
 def test_unit_identity_is_separate_from_product_identity() -> None:

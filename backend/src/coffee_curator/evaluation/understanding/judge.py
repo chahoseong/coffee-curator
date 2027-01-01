@@ -55,6 +55,20 @@ def _render_template(
     )
 
 
+def _instructions(instructions: str, claims: Sequence[UnderstandingClaim]) -> str:
+    if not any(c.unit is not None for c in claims):
+        return instructions
+    return instructions + (
+        " 같은 unit은 한 요구에 관한 연결된 주장이다. 각 id의 statement와 구조화된 필드를 함께 판정한다."
+        " aspect는 조건의 역할이다. explicit + required의 conditions만 필수이며 preference는 선호, "
+        "means는 수단, inquiry는 적절성 문의, permission은 허용이다. signals는 검색 단서로 "
+        "inferred는 해석 후보이고 avoidance는 피할 대상이다. reference.policy는 포함(include), "
+        "제외(exclude), 미지정(neutral)이다. question은 추천 전 추가 질문 요청이다."
+        " 문장이 맞아도 실제 조건의 값·강도·방향·대상이나 해석의 확실성이 구조화된 값과 충돌하면 "
+        "관련 항목은 0으로 판정한다. 원문 인용이나 지식 ID 자체만으로 의미 반영을 인정하지 않는다."
+    )
+
+
 def build_completeness_prompt(
     config: UnderstandingJudgeConfig,
     *,
@@ -73,7 +87,7 @@ def build_completeness_prompt(
     return _render_template(
         config.template,
         rubric=rubric,
-        instructions=config.completeness.instructions,
+        instructions=_instructions(config.completeness.instructions, claims),
         data_json=json.dumps(data, ensure_ascii=False, indent=2),
     )
 
@@ -96,7 +110,7 @@ def build_validity_prompt(
     return _render_template(
         config.template,
         rubric=rubric,
-        instructions=config.validity.instructions,
+        instructions=_instructions(config.validity.instructions, claims),
         data_json=json.dumps(data, ensure_ascii=False, indent=2),
     )
 

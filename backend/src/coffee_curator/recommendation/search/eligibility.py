@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from ...catalog.repository import Bean, Catalog, Offer, compact
-from ...understanding.intent import Conditions
+from ...understanding.fields import Conditions
 from .planning import SearchRequest
 
 
@@ -78,22 +78,23 @@ def violations(b: Bean, c: Conditions) -> list[str]:
 def eligible(request: SearchRequest, catalog: Catalog) -> Scope:
     scope = Scope({}, {})
     for pid, b in catalog.items():
-        reasons = violations(b, request.intent.conditions)
+        reasons = violations(b, request.conditions)
         if (
             request.reference
             and request.reference.id == pid
-            and request.intent.exclude_reference
+            and request.target
+            and request.target.policy == "exclude"
         ):
             reasons.append("기준 원두")
         if reasons:
             scope.excluded[pid] = reasons
         else:
-            scope.options[pid] = matching_offers(b, request.intent.conditions)
+            scope.options[pid] = matching_offers(b, request.conditions)
     return scope
 
 
 def no_match(request: SearchRequest, scope: Scope, catalog: Catalog) -> str:
-    c = request.intent.conditions
+    c = request.conditions
     other_sizes = sorted(
         {
             o.grams

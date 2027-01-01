@@ -14,7 +14,12 @@ from coffee_curator.ingestion.models import (
 from coffee_curator.knowledge import load_knowledge
 from coffee_curator.recommendation.models import RetrievedBean
 from coffee_curator.recommendation.pipeline import Pipeline
-from coffee_curator.understanding.models import ModelResponse, TokenUsage
+from coffee_curator.understanding.models import (
+    ModelResponse,
+    RequestUnderstanding,
+    TokenUsage,
+)
+from coffee_curator.understanding.service import understand_request
 
 
 def bean(
@@ -64,6 +69,37 @@ def catalog(*items: Bean) -> Catalog:
     return {b.id: b for b in items}
 
 
+def claim(
+    aspect: str = "preference",
+    statement: str = "고소한 커피",
+    *,
+    unit: int = 1,
+    epistemic_type: str = "explicit",
+    **kwargs: object,
+) -> dict[str, object]:
+    return {
+        "unit": unit,
+        "epistemic_type": epistemic_type,
+        "aspect": aspect,
+        "statement": statement,
+        "reasoning": "요청 근거",
+        "evidence_quotes": [statement],
+        **kwargs,
+    }
+
+
+def target(name: str, policy: str = "exclude") -> dict[str, object]:
+    return claim("reference", name, reference={"name": name, "policy": policy})
+
+
+def response(*claims: dict[str, object]) -> dict[str, object]:
+    return {"claims": list(claims)}
+
+
+def parsed(query: str, *claims: dict[str, object]) -> RequestUnderstanding:
+    return understand_request(query, FakeHub(response(*claims)), load_knowledge())
+
+
 def choice(pid: str = "11:1") -> dict[str, object]:
     return {
         "name": f"원두 {pid.split(':')[1]}",
@@ -101,6 +137,9 @@ class FakeHub:
         self.embeddings: list[list[str]] = []
         self.rows: list[RetrievedBean] = []
         self.limits: list[int] = []
+
+    def understand(self, system_prompt: str, user_prompt: str) -> ModelResponse:
+        return self.complete_json(system_prompt, user_prompt)
 
     def complete_json(self, system_prompt: str, user_prompt: str) -> ModelResponse:
         self.calls.append(user_prompt)

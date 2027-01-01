@@ -7,12 +7,32 @@ import pytest
 from coffee_curator.commentary.service import explain
 from coffee_curator.recommendation.search.planning import plan
 from coffee_curator.tracing import Trace
-from coffee_curator.understanding.intent import Goal, Intent
-from tests.fixtures.curation import GUIDE, FakeHub, bean, catalog, choice, draft
+from tests.fixtures.curation import (
+    GUIDE,
+    FakeHub,
+    bean,
+    catalog,
+    choice,
+    claim,
+    draft,
+    parsed,
+    response,
+    target,
+)
 
 
 def test_two_calls_original_evidence_and_sale_metadata(tmp_path: Path) -> None:
-    hub = FakeHub({"goals": [{"experience": "고소함"}]}, draft())
+    hub = FakeHub(
+        response(
+            claim(signals={"experience": "고소함"}),
+            claim(
+                "domain_interpretation",
+                epistemic_type="inferred",
+                knowledge_ids=["SEN-07"],
+            ),
+        ),
+        draft(),
+    )
     app = hub.pipeline(catalog(bean()))
     trace = Trace(directory=tmp_path)
     result = app.recommend("고소한 원두", trace)
@@ -41,7 +61,7 @@ def test_two_calls_original_evidence_and_sale_metadata(tmp_path: Path) -> None:
     ],
 )
 def test_unverified_output_is_rejected(bad: dict[str, object], tmp_path: Path) -> None:
-    hub = FakeHub({"context": "블랙"}, bad)
+    hub = FakeHub(response(claim("drinking_context", "블랙")), bad)
     app = hub.pipeline(catalog(bean(), bean(2, available=False)))
     trace = Trace(directory=tmp_path)
     with pytest.raises(ValueError):
@@ -49,19 +69,25 @@ def test_unverified_output_is_rejected(bad: dict[str, object], tmp_path: Path) -
     assert "failure" in trace.data and len(hub.calls) == 2
 
 
-def test_resolve_exact_name_when_the_model_omits_it() -> None:
+def test_omitted_reference_stays_omitted() -> None:
     items = catalog(bean(1, name="고운 나무"), bean(2))
-    query = plan(
-        "고운 나무보다 덜 신 다른 커피",
-        Intent(goals=[Goal(acidity="lower")], exclude_reference=False),
-        items,
+    understanding = parsed(
+        "고운 나무보다 덜 신 다른 커피", claim(signals={"acidity": "lower"})
     )
-    assert query.reference == items["11:1"] and query.intent.exclude_reference
+    query = plan(understanding, items)
+    assert query.reference is None and query.understanding is understanding
 
 
 def test_early_exits_do_not_mediate_or_embed(tmp_path: Path) -> None:
     hub = FakeHub(
-        {"question": "좋아하는 커피가 있나요?"}, {"conditions": {"grams": 500}}
+        response(
+            claim(
+                "missing_info",
+                epistemic_type="uncertain",
+                question="좋아하는 커피가 있나요?",
+            )
+        ),
+        response(claim("required", conditions={"grams": 500})),
     )
     app = hub.pipeline(catalog(bean()))
     assert app.recommend("추천", Trace(directory=tmp_path)).mode == "clarify"
@@ -108,55 +134,38 @@ def test_bad_guide_not_cached(tmp_path: Path) -> None:
     ).cached
 
 
-def test_discard_bad_evidence_and_dependent_comparison(tmp_path: Path) -> None:
-    bad = {**choice("11:2"), "evidence": ["S99"]}
-    hub = FakeHub({"context": "필터"}, draft(choice(), bad))
+@pytest.mark.parametrize("keys", [["F1"], ["S99"], ["S1", "SEN-99"]])
+def test_no_invented_citations_or_rewritten_comparison(
+    tmp_path: Path, keys: list[str]
+) -> None:
+    bad = {**choice("11:2"), "evidence": keys}
+    hub = FakeHub(response(claim()), draft(choice(), bad))
     trace = Trace(directory=tmp_path)
     app = hub.pipeline(catalog(bean(), bean(2)))
-    result = app.recommend("향긋한 커피", trace)
-    assert [c.product.id for c in result.cards] == ["11:1"]
-    assert trace.data["invalid_evidence"] == ["11:2"]
-    assert result.notices and "취향에 따른 추천" not in result.summary
+    with pytest.raises(ValueError, match="invalid_evidence"):
+        app.recommend("향긋한 커피", trace)
+    assert trace.data["validation"]["invalid_evidence"] == {"id": "11:2", "keys": keys}
+    assert trace.data["failure"]["stage"] == "validation"
+    assert trace.data["failure"]["reason"] == "invalid_evidence"
+    assert "result" not in trace.data
 
 
-def test_wrong_product_name_cannot_get_another_beans_sale_options(
-    tmp_path: Path,
-) -> None:
-    items = catalog(
-        bean(1, name="햇살 블렌드"), bean(2, name="여름 밤"), bean(3, name="한겨울")
-    )
-    wrong = {**choice("11:2"), "name": "여름 밤", "title": "한겨울의 달콤함"}
+def test_model_text_does_not_reassign_product_or_change_summary(tmp_path: Path) -> None:
+    items = catalog(bean(), bean(2, name="한겨울"))
+    selection = {**choice(), "reason": "한겨울보다 부드러울 수 있어요."}
     hub = FakeHub(
-        {"context": "드립"},
-        {
-            **draft({**choice(), "name": "햇살 블렌드"}, wrong),
-            "summary": "햇살 블렌드와 한겨울",
-        },
-    )
-    trace = Trace(directory=tmp_path)
-    result = hub.pipeline(items).recommend("고소한 커피", trace)
-    assert [c.product.id for c in result.cards] == ["11:1"]
-    assert trace.data["name_conflicts"] == {"11:2": ["11:3"]}
-    assert "한겨울" not in result.summary
-
-
-def test_conflicting_summary_and_unrecognizable_alias(tmp_path: Path) -> None:
-    items = catalog(bean(), bean(2), bean(3, name="새벽 정원"))
-    bad = {**choice("11:2"), "reason": "Early Garden의 묵직함"}
-    hub = FakeHub(
-        {"context": "드립"},
-        {**draft(choice(), bad), "summary": "원두 1과 새벽 정원을 권해요."},
+        response(claim()), {**draft(selection), "summary": "한겨울과 비교해 골랐어요."}
     )
     result = hub.pipeline(items).recommend("고소한 커피", Trace(directory=tmp_path))
-    assert [c.product.id for c in result.cards] == ["11:1"]
-    assert "새벽 정원" not in result.summary
+    assert result.cards[0].product.id == "11:1"
+    assert result.summary == "한겨울과 비교해 골랐어요."
 
 
 def test_ambiguous_seller_name_pair_is_not_resolved_by_rank(tmp_path: Path) -> None:
-    app = FakeHub({"context": "드립"}, draft()).pipeline(
+    app = FakeHub(response(claim("drinking_context", "드립")), draft()).pipeline(
         catalog(bean(), bean(2, name="원두 1"))
     )
-    with pytest.raises(ValueError, match="no_grounded_cards"):
+    with pytest.raises(ValueError, match="unresolved_selection"):
         app.recommend("필터 커피", Trace(directory=tmp_path))
 
 
@@ -164,7 +173,7 @@ def test_visible_comparison_uses_catalog_values(tmp_path: Path) -> None:
     items = catalog(
         bean(1, body=5), bean(2, name="이전 블렌드", body=2, available=False)
     )
-    hub = FakeHub({"reference": "이전 블렌드"}, draft())
+    hub = FakeHub(response(target("이전 블렌드")), draft())
     result = hub.pipeline(items).recommend(
         "이전 블렌드보다 더 묵직하게", Trace(directory=tmp_path)
     )

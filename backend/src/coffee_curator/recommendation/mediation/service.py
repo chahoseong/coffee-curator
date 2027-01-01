@@ -5,9 +5,9 @@ from pydantic import Field
 from ...catalog.repository import Bean, Catalog, compact
 from ...knowledge import KnowledgeRepository
 from ...tracing import Trace
-from ...understanding.intent import Contract
+from ...understanding.fields import Contract
 from ..result import Card, Product, Result
-from ..search.planning import SearchRequest, mentions
+from ..search.planning import SearchRequest
 from ..search.service import SearchResult
 from .ports import MediationChatModel
 from .prompts import RECOMMEND
@@ -38,7 +38,7 @@ def validate_evidence(
         or set(keys) - facts.keys()
         or set(ids) - knowledge.keys()
     ):
-        raise ValueError("invalid_evidence")
+        raise InvalidRecommendation("invalid_evidence")
     return {key: facts[key] for key in keys}
 
 
@@ -58,8 +58,10 @@ def assemble(
     req: SearchRequest, found: SearchResult, catalog: Catalog, knowledge: dict[str, str]
 ) -> dict[str, object]:
     return {
-        "intent": req.intent.model_dump(exclude_defaults=True),
-        "reference": req.reference.evidence() if req.reference else None,
+        "understanding": req.understanding.to_dict(),
+        "reference": {**req.reference.evidence(), "policy": req.target.policy}
+        if req.reference and req.target
+        else None,
         "candidates": [
             {
                 **catalog[k].evidence(),
@@ -68,7 +70,7 @@ def assemble(
             for k in found.selected
         ],
         "knowledge": knowledge,
-        "request": req.original,
+        "request": req.understanding.query,
         "task": "후보를 전부 비교하고 사용자가 직접 선택할 수 있도록 mode, summary, cards를 작성하세요. 카드별 evidence는 해당 원두의 원천 큐레이션 (H, D, S로 시작하는 실제 키)을 포함하세요.",
     }
 
@@ -95,60 +97,61 @@ def mediate(
     chat: MediationChatModel,
     trace: Trace,
 ) -> Result:
-
     knowledge = {
         u.id: u.format_for_prompt()
-        for u in repo.select([*req.intent.knowledge[:3], "SEN-06"])
+        for u in repo.select(req.understanding.cited_knowledge_ids)
     }
     draft = trace.generate(
         "mediation", chat, RECOMMEND, assemble(req, found, catalog, knowledge), Draft
     )
-    trace.stage = "validation"
+    with trace.span("validation", {"selected": found.selected}) as record:
+        return _validate(draft, req, found, catalog, knowledge, repo, trace.id, record)
+
+
+class InvalidRecommendation(ValueError):
+    """Stable failure codes without copying arbitrary provider text to the trace."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _validate(
+    draft: Draft,
+    req: SearchRequest,
+    found: SearchResult,
+    catalog: Catalog,
+    knowledge: dict[str, str],
+    repo: KnowledgeRepository,
+    run_id: str,
+    record: dict[str, object],
+) -> Result:
     ids = [identify(item, found.selected, catalog) for item in draft.cards]
-    trace.data["resolved_cards"] = ids
+    record["resolved_cards"] = ids
     if (
         len(set(ids) - {None}) != sum(key is not None for key in ids)
         or (draft.mode == "none") != (not ids)
         or (draft.mode == "peers" and len(ids) < 2)
     ):
-        raise ValueError("invalid_selection")
-    summary_ids = {b.id for b in mentions(draft.summary, catalog)}
-    if req.reference:
-        summary_ids.discard(req.reference.id)
-    # A summary can name a different bean even when the card uses a paraphrase.
-    unexpected = summary_ids - set(ids)
+        raise InvalidRecommendation("invalid_selection")
+    # A partial response could change the chosen order, comparison or recommendation.
+    # Withhold invalid drafts instead of writing a new summary or supplying citations.
     cards = []
-    rejected: list[str] = []
+    presented: dict[str, list[str]] = {}
+    record["presented_evidence"] = presented
     for item, key in zip(draft.cards, ids, strict=True):
         if key is None:
-            rejected.append(item.name)
-            continue
+            record["unresolved_selection"] = item.name
+            raise InvalidRecommendation("unresolved_selection")
         bean = catalog[key]
-        # A valid ID alone does not guarantee that the prose describes that bean.
-        named = {
-            b.id
-            for b in mentions(f"{item.title} {item.reason} {item.experience}", catalog)
-        }
-        if req.reference:
-            named.discard(req.reference.id)
-        if unexpected and bean.id not in summary_ids and bean.id not in named:
-            named.update(unexpected)
-        if named and bean.id not in named:
-            trace.data.setdefault("name_conflicts", {})[bean.id] = sorted(named)
-            rejected.append(bean.id)
-            continue
         ids_used = [k for k in item.evidence if k in knowledge]
         selected = [k for k in item.evidence if k not in knowledge]
-        # If only product facts are cited, also show a verified description as context.
-        if selected and set(selected) <= bean.facts.keys():
-            selected.append(next(iter(bean.paragraphs)))
         try:
             evidence = validate_evidence(bean, selected, ids_used, knowledge)
         except ValueError:
-            # Never pass along the comparison if any of its products was discarded.
-            rejected.append(bean.id)
-            continue
-        trace.data.setdefault("presented_evidence", {})[bean.id] = list(evidence)
+            record["invalid_evidence"] = {"id": key, "keys": item.evidence}
+            raise
+        presented[bean.id] = item.evidence
         cards.append(
             Card(
                 product=Product.from_bean(bean),
@@ -163,14 +166,6 @@ def mediate(
             )
         )
     notices = []
-    if rejected:
-        trace.data["invalid_evidence"] = rejected
-        if not cards:
-            raise ValueError("no_grounded_cards")
-        notices.append(
-            "일부 원두의 근거를 확인하지 못해 해당 원두와 비교 요약을 제외했어요."
-        )
-        draft.mode = "peers" if len(cards) > 1 else "pick"
     required = req.requested_reference_id
     if required is not None:
         if required not in found.scope.options:
@@ -179,19 +174,15 @@ def mediate(
                 f"기준 원두를 추천에 포함할 수 없어요. 제외 사유 · {reasons}"
             )
         elif not any(card.product.id == required for card in cards):
-            raise ValueError("missing_requested_reference")
-    if rejected or (cards and unexpected):
-        draft.summary = " ".join(
-            f"{card.product.name} · {card.title}" for card in cards
-        )
+            raise InvalidRecommendation("missing_requested_reference")
     if found.degraded:
         notices.append(
             "의미 검색이 지연되어 상품 정보와 원문에서 직접 확인되는 후보만 비교했어요."
         )
-    if req.intent.reference and not req.reference:
+    if req.target and not req.reference:
         notices.append("기준 원두를 특정하지 못해 말씀하신 경험만 반영했어요.")
     return Result(
-        run_id=trace.id,
+        run_id=run_id,
         mode=draft.mode,
         summary=draft.summary,
         cards=cards,
