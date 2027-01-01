@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -118,8 +119,10 @@ def test_neutral_reference_is_neither_excluded_nor_reserved() -> None:
     assert set(eligible(request, items).options) == set(items)
 
 
+@pytest.mark.parametrize("embedding_failure", [False, True])
 def test_requested_reference_survives_candidate_limit_and_mediation(
     tmp_path: Path,
+    embedding_failure: bool,
 ) -> None:
     # The reference ranks last for the requested flavour and the fake vector search.
     items = catalog(bean(), bean(2), bean(3, name="달맞이", story="포근한 단맛"))
@@ -129,12 +132,22 @@ def test_requested_reference_survives_candidate_limit_and_mediation(
     )
     app = hub.pipeline(items)
     app.config = SearchConfig(limit=2)
+    if embedding_failure:
+        app.embedder = Mock(
+            embedding_model="test",
+            embed_queries=Mock(
+                side_effect=RecommendationError("embed", "http_error", status=429)
+            ),
+        )
     trace = Trace(directory=tmp_path)
     result = app.recommend(
         "달맞이도 포함해서 비슷한 초콜릿 풍미의 원두를 골라줘", trace
     )
 
-    assert trace.data["search"]["rankings"][0][-1] == "11:3"
+    if embedding_failure:
+        assert any("의미 검색" in n and "기준 원두" in n for n in result.notices)
+    else:
+        assert trace.data["search"]["rankings"][0][-1] == "11:3"
     assert set(trace.data["search"]["selected"]) == {"11:1", "11:3"}
     assert (
         json.loads(hub.calls[1])["understanding"]["claims"][0]["reference"]["policy"]

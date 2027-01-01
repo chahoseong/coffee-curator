@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 from ...catalog.repository import Bean, Catalog, Offer, compact
@@ -23,6 +24,17 @@ def matching_offers(bean: Bean, c: Conditions) -> list[Offer]:
     ]
 
 
+def _matches_term(condition: str, value: str) -> bool:
+    """Allow complete terms in compound labels, never fragments of a word."""
+    wanted = compact(condition)
+    words = re.findall(r"[^\W_]+", value.casefold())
+    return any(
+        "".join(words[start:end]) == wanted
+        for start in range(len(words))
+        for end in range(start + 1, len(words) + 1)
+    )
+
+
 def violations(b: Bean, c: Conditions) -> list[str]:
     p = b.product
     missing = []
@@ -40,9 +52,7 @@ def violations(b: Bean, c: Conditions) -> list[str]:
         or compact(p.roasting.roast_level) not in {compact(r) for r in c.roast}
     ):
         missing.append("로스팅")
-    if c.roaster and not any(
-        compact(c.roaster) in compact(n) for n in (p.roastery.name, p.roastery.company)
-    ):
+    if c.roaster and compact(c.roaster) not in b.roaster_aliases:
         missing.append("로스터리")
     if c.acidity_max and (
         not p.sensory or not p.sensory.acidity or p.sensory.acidity > c.acidity_max
@@ -56,13 +66,11 @@ def violations(b: Bean, c: Conditions) -> list[str]:
         (
             not c.country
             or (
-                part.origin and compact(c.country) in compact(part.origin.country or "")
+                part.origin and compact(c.country) == compact(part.origin.country or "")
             )
         )
-        and (
-            not c.process or compact(c.process) in compact(part.processing_method or "")
-        )
-        and (not c.variety or compact(c.variety) in compact(" ".join(part.varieties)))
+        and (not c.process or _matches_term(c.process, part.processing_method or ""))
+        and (not c.variety or any(_matches_term(c.variety, v) for v in part.varieties))
         for part in p.components
     ):
         missing.append("산지·가공·품종")

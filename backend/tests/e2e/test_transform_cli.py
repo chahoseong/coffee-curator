@@ -26,7 +26,7 @@ def run_transform(root: Path, snapshot_id: str) -> None:
 
 
 def test_transform_replaces_the_previous_catalog_and_rebuilds_the_same_snapshot(
-    tmp_path: Path, snapshot_factory: SnapshotFactory, database: Database
+    cli_root: Path, snapshot_factory: SnapshotFactory, database: Database
 ) -> None:
     first = snapshot_factory([{"code": "old"}, {"code": "removed"}])
     second = snapshot_factory(
@@ -43,7 +43,7 @@ def test_transform_replaces_the_previous_catalog_and_rebuilds_the_same_snapshot(
         ]
     )
 
-    run_transform(tmp_path, first)
+    run_transform(cli_root, first)
     assert database.execute(
         "SELECT code, snapshot_id FROM coffee_curator.coffee_products ORDER BY code"
     ).fetchall() == [("old", first), ("removed", first)]
@@ -51,7 +51,7 @@ def test_transform_replaces_the_previous_catalog_and_rebuilds_the_same_snapshot(
     assert len(initial["roasteries"]) == 1
     assert initial["components"] == []
 
-    run_transform(tmp_path, second)
+    run_transform(cli_root, second)
 
     actual = stored_rows(database)
     assert len(actual["roasteries"]) == 1
@@ -62,6 +62,6 @@ def test_transform_replaces_the_previous_catalog_and_rebuilds_the_same_snapshot(
         "SELECT code, country, ratio FROM coffee_curator.coffee_components ORDER BY position"
     ).fetchall() == [("next", "India", 40), ("next", "India", 60)]
 
-    run_transform(tmp_path, second)
+    run_transform(cli_root, second)
 
     assert stored_rows(database) == actual

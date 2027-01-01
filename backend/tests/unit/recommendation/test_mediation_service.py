@@ -123,15 +123,32 @@ def test_guide_reuse_and_version_invalidation(tmp_path: Path) -> None:
     assert set(json.loads(hub.calls[0])) == {"bean", "knowledge"}
 
 
-def test_bad_guide_not_cached(tmp_path: Path) -> None:
-    hub = FakeHub({**GUIDE, "evidence": ["F777"]}, GUIDE)
+@pytest.mark.parametrize(
+    "invalid", [{"evidence": ["F777"]}, {"paragraphs": ["첫 문단", " \t\n"]}]
+)
+def test_bad_guide_not_cached(tmp_path: Path, invalid: dict[str, object]) -> None:
+    hub = FakeHub({**GUIDE, **invalid}, GUIDE)
     item = bean()
     repo = hub.pipeline(catalog(item)).knowledge
     with pytest.raises(ValueError):
         explain(item, repo, hub, Trace(directory=tmp_path), tmp_path / "guide")
+    assert not list((tmp_path / "guide").glob("*.json"))
     assert not explain(
         item, repo, hub, Trace(directory=tmp_path), tmp_path / "guide"
     ).cached
+
+
+def test_empty_cached_paragraph_is_replaced_before_reuse(tmp_path: Path) -> None:
+    hub = FakeHub(GUIDE, GUIDE)
+    item = bean()
+    repo = hub.pipeline(catalog(item)).knowledge
+    folder = tmp_path / "guide"
+    explain(item, repo, hub, Trace(directory=tmp_path), folder)
+    (path,) = folder.glob("*.json")
+    path.write_text(json.dumps({**GUIDE, "paragraphs": [" ", ""]}), encoding="utf8")
+    refreshed = explain(item, repo, hub, Trace(directory=tmp_path), folder)
+    assert not refreshed.cached and refreshed.guide.paragraphs == GUIDE["paragraphs"]
+    assert explain(item, repo, hub, Trace(directory=tmp_path), folder).cached
 
 
 @pytest.mark.parametrize("keys", [["F1"], ["S99"], ["S1", "SEN-99"]])

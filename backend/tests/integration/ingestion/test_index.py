@@ -63,15 +63,14 @@ def test_batch_embedding_splits_requests_handles_remainder_and_preserves_order(
 
 
 def test_failed_batch_preserves_index_and_records_batch_and_products_without_secrets(
-    tmp_path: Path,
+    cli_root: Path,
     database: Database,
     snapshot_factory: SnapshotFactory,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     snapshot = snapshot_factory([{"title": f"Hidden doc {i}"} for i in range(5)])
-    assert transform.run(snapshot, tmp_path).replaced
-    monkeypatch.chdir(tmp_path)
+    assert transform.run(snapshot, cli_root).replaced
     monkeypatch.setattr(index, "EMBED_BATCH_SIZE", 2)
     sent_batches: list[list[str]] = []
 
@@ -110,7 +109,7 @@ def test_failed_batch_preserves_index_and_records_batch_and_products_without_sec
 
     output = capsys.readouterr()
     assert "Index: unchanged" in output.out
-    report = index.ERROR_FILE.read_text(encoding="utf-8")
+    report = (cli_root / index.ERROR_FILE).read_text(encoding="utf-8")
     record = json.loads(report)
     assert record["run_id"] in output.out
     assert record["snapshot_id"] == snapshot
@@ -134,15 +133,14 @@ def test_failed_batch_preserves_index_and_records_batch_and_products_without_sec
 
 
 def test_unknown_publish_failure_reports_unknown_in_cli_and_jsonl(
-    tmp_path: Path,
+    cli_root: Path,
     database: Database,
     snapshot_factory: SnapshotFactory,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     snapshot = snapshot_factory([{}])
-    assert transform.run(snapshot, tmp_path).replaced
-    monkeypatch.chdir(tmp_path)
+    assert transform.run(snapshot, cli_root).replaced
 
     hub = OpenAIServiceHub(
         "https://example.invalid/v1",
@@ -166,7 +164,7 @@ def test_unknown_publish_failure_reports_unknown_in_cli_and_jsonl(
     assert status == 1
     output = capsys.readouterr()
     assert "Index: unknown" in output.out
-    record = json.loads(index.ERROR_FILE.read_text(encoding="utf-8"))
+    record = json.loads((cli_root / index.ERROR_FILE).read_text(encoding="utf-8"))
     assert record["stage"] == "publish"
     assert record["replacement"] == "unknown"
 
@@ -235,9 +233,8 @@ def test_storage_preflight_failure_avoids_embedding_calls(
 
 
 def test_external_http_hub_url_fails_before_contacting_databases(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    cli_root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HUB_API_KEY", "secret-key")
     monkeypatch.setenv("HUB_BASE_URL", "http://open.hasa.re.kr/v1")
     monkeypatch.setenv("HUB_EMBEDDING_MODEL", "bge-m3")
@@ -248,7 +245,7 @@ def test_external_http_hub_url_fails_before_contacting_databases(
     assert cli.main(["index"]) == 2
     connect.assert_not_called()
     output = capsys.readouterr()
-    report_text = index.ERROR_FILE.read_text(encoding="utf-8")
+    report_text = (cli_root / index.ERROR_FILE).read_text(encoding="utf-8")
     assert "secret-key" not in report_text + output.out + output.err
     report = json.loads(report_text)
     assert report["stage"] == "configure"

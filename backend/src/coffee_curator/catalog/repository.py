@@ -74,6 +74,13 @@ class Bean:
         return f"{s.product_no}:{s.code}"
 
     @property
+    def roaster_aliases(self) -> set[str]:
+        roaster = self.product.roastery
+        name = roaster.name.casefold().strip()
+        short = name.removesuffix(" 커피").removesuffix(" coffee")
+        return {compact(n) for n in (name, short, roaster.company)} - {""}
+
+    @property
     def paragraphs(self) -> dict[str, str]:
         c = self.product.curation
         if not c:

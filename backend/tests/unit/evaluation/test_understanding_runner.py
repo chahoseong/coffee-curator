@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -18,6 +19,7 @@ from coffee_curator.evaluation.understanding.models import (
     DEFAULT_UNDERSTANDING_JUDGE_PATH,
     JudgeRowVerdict,
     MetricEvaluationResult,
+    UnderstandingItemOutcome,
     UnderstandingJudgeConfig,
 )
 from coffee_curator.evaluation.understanding.runner import run_understanding_evaluation
@@ -33,7 +35,7 @@ from coffee_curator.understanding.models import (
     UnderstandingClaim,
     UnderstandingError,
 )
-from tests.fixtures.curation import FakeHub, bean, catalog, draft
+from tests.fixtures.curation import FakeHub, bean, catalog, claim, draft, response
 
 
 class _DummyObs:
@@ -50,6 +52,7 @@ class _FakeLangfuseClient:
         self.items: dict[str, dict[str, Any]] = {}
         self.observations: list[dict[str, Any]] = []
         self.run_evaluations: list[Any] = []
+        self.skip_evaluations: set[str] = set()
         self.item_evaluations: dict[str, list[Any]] = {}
         self._trace_counter = 0
         self._current_trace_id: str | None = None
@@ -111,6 +114,8 @@ class _FakeLangfuseClient:
                 continue
             evals: list[Any] = []
             for ev_fn in evaluators:
+                if item.input["question_id"] in self.skip_evaluations:
+                    break
                 res = ev_fn(
                     input=item.input,
                     output=output,
@@ -390,3 +395,55 @@ def test_runner_enforces_input_isolation_handles_partial_failure_and_unscoreable
     run_eval_map = {ev.name: ev.value for ev in client.run_evaluations}
     assert run_eval_map["completeness_macro"] == pytest.approx((0.8 + 0.0 + 1.0) / 3)
     assert run_eval_map["validity_macro"] == pytest.approx(1.0)
+
+
+def test_missing_judgments_fail_without_diluting_scores_or_losing_progress() -> None:
+    knowledge = load_knowledge()
+    dataset = load_understanding_dataset(
+        DEFAULT_UNDERSTANDING_DATASET_PATH, knowledge=knowledge
+    )
+    client = _FakeLangfuseClient()
+    client.skip_evaluations.add(dataset.items[2].id)
+    scored = MetricEvaluationResult(
+        "scored", 1.0, (JudgeRowVerdict(1, 1, "yes"),), 1, 1
+    )
+    judge = Mock(
+        config=load_judge_config(DEFAULT_UNDERSTANDING_JUDGE_PATH),
+        evaluate_completeness=Mock(side_effect=[scored, RuntimeError("private")]),
+        evaluate_validity=Mock(return_value=scored),
+    )
+    progress: list[UnderstandingItemOutcome] = []
+    summary = run_understanding_evaluation(
+        dataset,
+        knowledge=knowledge,
+        client=client,  # type: ignore[arg-type]
+        model=_ScriptedUnderstandingModel({"": json.dumps(response(claim()))}),
+        judge=judge,
+        version="test",
+        limit=3,
+        on_progress=lambda done, total, item: progress.append(item),
+    )
+
+    assert tuple(progress) == summary.outcomes
+    assert summary.system_succeeded_count == 3
+    assert summary.completeness_failed_count == 2
+    assert summary.validity_failed_count == 1
+    assert summary.completeness_valid_count == 1
+    assert summary.validity_valid_count == 2
+    assert summary.completeness_macro == summary.validity_macro == 1.0
+    _, interrupted, skipped = summary.outcomes
+    assert (
+        interrupted.completeness
+        and interrupted.completeness.error_reason == "RuntimeError"
+    )
+    assert any(
+        obs.get("level") == "ERROR" and obs["output"]["status"] == "failed"
+        for obs in client.observations
+    )
+    for result in (skipped.completeness, skipped.validity):
+        assert result and result.status == "failed" and result.score is None
+        assert result.error_reason == "missing_evaluation_result"
+    recorded = {ev.name: ev.metadata for ev in client.run_evaluations}
+    for metric, valid in (("completeness_macro", 1), ("validity_macro", 2)):
+        assert recorded[metric]["valid_count"] == valid
+        assert recorded[metric]["failed_count"] == 3 - valid

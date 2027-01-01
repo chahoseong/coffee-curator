@@ -58,7 +58,7 @@ def local_hub(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[list[str]]]:
 
 
 def test_index_cli_rebuilds_from_postgres_alone_including_sparse_products(
-    tmp_path: Path,
+    cli_root: Path,
     database: Database,
     vector_db: WeaviateClient,
     local_hub: list[list[str]],
@@ -67,7 +67,7 @@ def test_index_cli_rebuilds_from_postgres_alone_including_sparse_products(
     snapshot = snapshot_factory(
         [{"code": "sparse"}, {"code": "full", "detail": {"story": ["First", "Second"]}}]
     )
-    result = transform.run(snapshot, tmp_path)
+    result = transform.run(snapshot, cli_root)
     assert result.replaced, result.failures
     before = stored_rows(database)
     docs = [build(p) for p in postgres.read_products()]
@@ -79,7 +79,7 @@ def test_index_cli_rebuilds_from_postgres_alone_including_sparse_products(
     for _ in range(2):
         output = subprocess.run(
             [str(executable), "index"],
-            cwd=tmp_path,
+            cwd=cli_root,
             capture_output=True,
             text=True,
             encoding="utf-8",

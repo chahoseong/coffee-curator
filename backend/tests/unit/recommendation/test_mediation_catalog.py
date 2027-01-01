@@ -3,6 +3,7 @@ from dataclasses import replace
 import pytest
 
 from coffee_curator.catalog.repository import offers
+from coffee_curator.ingestion.models import CoffeeComponent, Origin, Roastery
 from coffee_curator.recommendation.search.eligibility import (
     eligible,
     matching_offers,
@@ -71,6 +72,43 @@ def test_no_missing_data_can_satisfy_required_attribute() -> None:
     assert violations(bean(decaf=True), conditions)
 
 
+def test_required_attributes_match_whole_terms_on_one_component() -> None:
+    item = bean()
+    product = replace(
+        item.product,
+        roastery=Roastery("STEAMERS", "스티머스 커피"),
+        components=(
+            CoffeeComponent(
+                Origin("Costa Rica"),
+                varieties=("Pink Bourbon", "SL28"),
+                processing_method="Double Anaerobic Natural",
+            ),
+            CoffeeComponent(Origin("Kenya"), processing_method="Washed"),
+        ),
+    )
+    item = replace(item, product=product)
+    assert not violations(
+        item,
+        Conditions(
+            country="CostaRica",
+            process="anaerobic natural",
+            variety="Bourbon",
+            roaster="스티머스",
+        ),
+    )
+    assert not violations(item, Conditions(process="Natural", variety="SL-28"))
+    for condition in (
+        Conditions(process="Aerobic"),
+        Conditions(country="Rica"),
+        Conditions(variety="SL2"),
+        Conditions(variety="Bourbon SL28"),
+        Conditions(roaster="티머스"),
+        Conditions(roaster="STEAM"),
+        Conditions(country="Kenya", process="Natural"),
+    ):
+        assert violations(item, condition), condition
+
+
 def test_filter_by_role_not_by_surface_words() -> None:
     items = catalog(bean(), bean(2, decaf=False))
     soft = parsed("디카페인 제외", claim("means", conditions={"decaf": False}))
@@ -79,12 +117,46 @@ def test_filter_by_role_not_by_surface_words() -> None:
     assert list(eligible(plan(hard, items), items).options) == ["11:2"]
 
 
+def test_reference_requires_a_unique_full_name_and_consistent_roaster() -> None:
+    item = bean(name="플레이어")
+    item = replace(
+        item,
+        english="Player",
+        product=replace(item.product, roastery=Roastery("STEAMERS", "스티머스 커피")),
+    )
+    items = catalog(item)
+    for name in (
+        "플레이어",
+        "Player",
+        item.sale_name,
+        "스티머스 플레이어",
+        "스티머스 커피 플레이어",
+    ):
+        assert resolve(name, items) == item
+    for name in (
+        "플레이",
+        "플레이어 라이트",
+        "가상의 원두 플레이어 실버",
+        "클라리멘토 플레이어",
+    ):
+        assert resolve(name, items) is None
+    other = bean(2, name="플레이어")
+    items = catalog(item, other)
+    assert resolve("플레이어", items) is None
+    assert resolve("스티머스 플레이어", items) == item
+    reference = {**target("플레이어"), "conditions": {"roaster": "클라리멘토"}}
+    request = plan(parsed("스티머스 플레이어", reference), catalog(item))
+    assert request.reference is None and request.clarification
+
+
 def test_resolve_ambiguous_reference_without_guessing() -> None:
     first = bean(1, name="봄 블렌드")
     second = bean(2, name="봄 블렌드 라이트")
     items = catalog(first, second)
     assert resolve("봄블렌드", items) == first
     assert resolve("블렌드", items) is None
+    numbered = bean(3, name="#12 케냐 니에리 워시드")
+    assert resolve("케냐 니에리 워시드", catalog(numbered)) == numbered
     assert plan(parsed("그런 맛", target("외부원두")), items).clarification
 
 

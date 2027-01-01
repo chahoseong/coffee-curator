@@ -176,8 +176,12 @@ def _validate(
         elif not any(card.product.id == required for card in cards):
             raise InvalidRecommendation("missing_requested_reference")
     if found.degraded:
+        exception = (
+            "포함을 요청하신 기준 원두 외에는 " if required in found.selected else ""
+        )
         notices.append(
-            "의미 검색이 지연되어 상품 정보와 원문에서 직접 확인되는 후보만 비교했어요."
+            f"의미 검색을 사용할 수 없었어요. {exception}"
+            "상품 정보나 원문에서 요청과 직접 일치하는 원두만 후보로 골랐어요."
         )
     if req.target and not req.reference:
         notices.append("기준 원두를 특정하지 못해 말씀하신 경험만 반영했어요.")

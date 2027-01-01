@@ -3,6 +3,7 @@
 import logging
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -91,17 +92,52 @@ def _sum_usage(usages: Sequence[TokenUsage | None]) -> TokenUsage:
     )
 
 
-def _metric_macro(
-    results: Sequence[MetricEvaluationResult | None],
-) -> tuple[float | None, int]:
+def _judge_result(
+    expected_count: int, evaluate: Callable[[], MetricEvaluationResult | None]
+) -> MetricEvaluationResult:
+    try:
+        result = evaluate()
+    except Exception as exc:  # noqa: BLE001 - isolate each judge and record its failure
+        return _failed_metric(expected_count, exc)
+    if result is None or (result.status == "scored" and result.score is None):
+        return _failed_metric(expected_count)
+    return result
+
+
+def _failed_metric(
+    expected_count: int, exc: Exception | None = None
+) -> MetricEvaluationResult:
+    return MetricEvaluationResult(
+        status="failed",
+        score=None,
+        verdicts=(),
+        expected_count=expected_count,
+        llm_calls=0,  # No confirmed calls or usage without a judge result.
+        error_stage="judge" if exc is not None else "run_item",
+        error_reason=type(exc).__name__
+        if exc is not None
+        else "missing_evaluation_result",
+    )
+
+
+@dataclass(frozen=True)
+class _MetricStats:
+    macro: float | None
+    valid: int
+    failed: int
+    unscoreable: int
+
+
+def _metric_stats(results: Sequence[MetricEvaluationResult]) -> _MetricStats:
     scores = [
-        res.score
-        for res in results
-        if res is not None and res.status == "scored" and res.score is not None
+        res.score for res in results if res.status == "scored" and res.score is not None
     ]
-    if not scores:
-        return None, 0
-    return sum(scores) / len(scores), len(scores)
+    return _MetricStats(
+        macro=sum(scores) / len(scores) if scores else None,
+        valid=len(scores),
+        failed=sum(r.status == "failed" for r in results),
+        unscoreable=sum(r.status == "unscoreable" for r in results),
+    )
 
 
 def _obs_level(
@@ -151,14 +187,17 @@ def run_understanding_evaluation(
     task_records: dict[str, dict[str, Any]] = {}
     completeness_by_q: dict[str, MetricEvaluationResult] = {}
     validity_by_q: dict[str, MetricEvaluationResult] = {}
-    completed_count = 0
-    total_target = len(selected_items)
+    completed: set[str] = set()
+    selected_ids = [_item_question_id(item) for item in selected_items]
 
     def _emit_progress(question_id: str) -> None:
-        nonlocal completed_count
-        completed_count += 1
-        if on_progress is None:
+        if on_progress is None or question_id in completed:
             return
+        if task_records[question_id]["system_status"] == "ok" and (
+            question_id not in completeness_by_q or question_id not in validity_by_q
+        ):
+            return
+        completed.add(question_id)
         record = task_records[question_id]
         outcome = UnderstandingItemOutcome(
             question_id=question_id,
@@ -173,7 +212,33 @@ def run_understanding_evaluation(
             system_error_reason=record.get("error_reason"),
             system_error_status=record.get("error_status"),
         )
-        on_progress(completed_count, total_target, outcome)
+        on_progress(len(completed), len(selected_ids), outcome)
+
+    def _finalize_metrics() -> tuple[int, _MetricStats, _MetricStats]:
+        # Langfuse can continue after a missing evaluator. Only successful
+        # system outputs require a result from each judge.
+        successful = [
+            qid
+            for qid in selected_ids
+            if task_records.get(qid, {}).get("system_status") == "ok"
+        ]
+        for qid in successful:
+            for metric, results, expected in (
+                ("completeness", completeness_by_q, len(local_by_id[qid].required)),
+                ("validity", validity_by_q, len(understanding_by_q[qid].claims)),
+            ):
+                if results.get(qid) is None:
+                    results[qid] = _failed_metric(expected)
+                    logger.error(
+                        "missing_evaluation_result",
+                        extra={"context": {"question_id": qid, "metric": metric}},
+                    )
+            _emit_progress(qid)
+        return (
+            len(successful),
+            _metric_stats([completeness_by_q[qid] for qid in successful]),
+            _metric_stats([validity_by_q[qid] for qid in successful]),
+        )
 
     def task(*, item: ExperimentItem, **kwargs: Any) -> dict[str, Any]:
         del kwargs
@@ -311,10 +376,13 @@ def run_understanding_evaluation(
         if understanding is None:
             return []
 
-        result = judge.evaluate_completeness(
-            rubric=dataset.rubric.completeness,
-            required=local_item.required,
-            claims=understanding.claims,
+        result = _judge_result(
+            len(local_item.required),
+            lambda: judge.evaluate_completeness(
+                rubric=dataset.rubric.completeness,
+                required=local_item.required,
+                claims=understanding.claims,
+            ),
         )
         completeness_by_q[question_id] = result
 
@@ -352,6 +420,8 @@ def run_understanding_evaluation(
             status_message=result.error_reason,
         ):
             pass
+
+        _emit_progress(question_id)
 
         if result.status == "scored" and result.score is not None:
             satisfied = sum(v.verdict for v in result.verdicts)
@@ -410,11 +480,14 @@ def run_understanding_evaluation(
         )
         knowledge_units = knowledge.select(judge_knowledge_ids)
 
-        result = judge.evaluate_validity(
-            rubric=dataset.rubric.validity,
-            query=local_item.query,
-            claims=understanding.claims,
-            knowledge_units=knowledge_units,
+        result = _judge_result(
+            len(understanding.claims),
+            lambda: judge.evaluate_validity(
+                rubric=dataset.rubric.validity,
+                query=local_item.query,
+                claims=understanding.claims,
+                knowledge_units=knowledge_units,
+            ),
         )
         validity_by_q[question_id] = result
 
@@ -492,33 +565,15 @@ def run_understanding_evaluation(
         *, item_results: list[ExperimentItemResult], **kwargs: Any
     ) -> list[Evaluation]:
         del item_results, kwargs
-        comp_results = [
-            completeness_by_q.get(_item_question_id(it)) for it in selected_items
-        ]
-        val_results = [
-            validity_by_q.get(_item_question_id(it)) for it in selected_items
-        ]
-        comp_macro, comp_valid = _metric_macro(comp_results)
-        val_macro, val_valid = _metric_macro(val_results)
+        sys_ok, comp, val = _finalize_metrics()
 
-        sys_ok = sum(
-            1
-            for it in selected_items
-            if task_records.get(_item_question_id(it), {}).get("system_status") == "ok"
-        )
         sys_fail = len(selected_items) - sys_ok
-        comp_fail = sum(
-            1 for r in comp_results if r is not None and r.status == "failed"
-        )
-        val_fail = sum(1 for r in val_results if r is not None and r.status == "failed")
-        val_unscoreable = sum(
-            1 for r in val_results if r is not None and r.status == "unscoreable"
-        )
-
         common_meta: dict[str, Any] = {
             "target_count": len(selected_items),
             "system_succeeded_count": sys_ok,
             "system_failed_count": sys_fail,
+            "completeness_failed_count": comp.failed,
+            "validity_failed_count": val.failed,
             "understanding_model": model.model_name,
             "judge_model": judge.config.model,
             "judge_reasoning_effort": judge.config.reasoning_effort,
@@ -528,33 +583,33 @@ def run_understanding_evaluation(
             "knowledge_sha256": knowledge.content_sha256[:12],
         }
         evals: list[Evaluation] = []
-        if comp_macro is not None:
+        if comp.macro is not None:
             evals.append(
                 Evaluation(
                     name="completeness_macro",
-                    value=comp_macro,
-                    comment=f"macro avg, valid={comp_valid}/{len(selected_items)}",
+                    value=comp.macro,
+                    comment=f"macro avg, valid={comp.valid}/{len(selected_items)}",
                     metadata={
                         **common_meta,
-                        "valid_count": comp_valid,
-                        "failed_count": comp_fail,
+                        "valid_count": comp.valid,
+                        "failed_count": comp.failed,
                     },
                 )
             )
-        if val_macro is not None:
+        if val.macro is not None:
             evals.append(
                 Evaluation(
                     name="validity_macro",
-                    value=val_macro,
+                    value=val.macro,
                     comment=(
-                        f"macro avg, valid={val_valid}/{len(selected_items)}, "
-                        f"unscoreable={val_unscoreable}"
+                        f"macro avg, valid={val.valid}/{len(selected_items)}, "
+                        f"unscoreable={val.unscoreable}"
                     ),
                     metadata={
                         **common_meta,
-                        "valid_count": val_valid,
-                        "unscoreable_count": val_unscoreable,
-                        "failed_count": val_fail,
+                        "valid_count": val.valid,
+                        "unscoreable_count": val.unscoreable,
+                        "failed_count": val.failed,
                     },
                 )
             )
@@ -605,13 +660,13 @@ def run_understanding_evaluation(
             detail=experiment_name,
         ) from exc
 
+    sys_ok, comp, val = _finalize_metrics()
     trace_by_q: dict[str, str | None] = {}
     for item_res in exp_result.item_results:
         trace_by_q[_item_question_id(item_res.item)] = item_res.trace_id
 
     outcomes: list[UnderstandingItemOutcome] = []
-    for remote_item in selected_items:
-        qid = _item_question_id(remote_item)
+    for qid in selected_ids:
         local_item = local_by_id[qid]
         record = task_records.get(qid)
         if record is None:
@@ -645,24 +700,7 @@ def run_understanding_evaluation(
         )
 
     duration = time.monotonic() - t0
-    comp_macro, comp_valid = _metric_macro([o.completeness for o in outcomes])
-    val_macro, val_valid = _metric_macro([o.validity for o in outcomes])
-
-    sys_ok = sum(1 for o in outcomes if o.system_status == "ok")
     sys_fail = len(outcomes) - sys_ok
-    comp_fail = sum(
-        1
-        for o in outcomes
-        if o.completeness is not None and o.completeness.status == "failed"
-    )
-    val_unscoreable = sum(
-        1
-        for o in outcomes
-        if o.validity is not None and o.validity.status == "unscoreable"
-    )
-    val_fail = sum(
-        1 for o in outcomes if o.validity is not None and o.validity.status == "failed"
-    )
 
     understanding_calls_attr = getattr(model, "call_count", None)
     understanding_calls = (
@@ -706,13 +744,13 @@ def run_understanding_evaluation(
         target_count=len(outcomes),
         system_succeeded_count=sys_ok,
         system_failed_count=sys_fail,
-        completeness_valid_count=comp_valid,
-        completeness_failed_count=comp_fail,
-        completeness_macro=comp_macro,
-        validity_valid_count=val_valid,
-        validity_unscoreable_count=val_unscoreable,
-        validity_failed_count=val_fail,
-        validity_macro=val_macro,
+        completeness_valid_count=comp.valid,
+        completeness_failed_count=comp.failed,
+        completeness_macro=comp.macro,
+        validity_valid_count=val.valid,
+        validity_unscoreable_count=val.unscoreable,
+        validity_failed_count=val.failed,
+        validity_macro=val.macro,
         understanding_llm_calls=understanding_calls,
         completeness_llm_calls=comp_calls,
         validity_llm_calls=val_calls,
@@ -733,8 +771,10 @@ def run_understanding_evaluation(
                 "system_failed": summary.system_failed_count,
                 "completeness_macro": summary.completeness_macro,
                 "completeness_valid": summary.completeness_valid_count,
+                "completeness_failed": summary.completeness_failed_count,
                 "validity_macro": summary.validity_macro,
                 "validity_valid": summary.validity_valid_count,
+                "validity_failed": summary.validity_failed_count,
                 "validity_unscoreable": summary.validity_unscoreable_count,
                 "duration_seconds": round(summary.duration_seconds, 2),
             }

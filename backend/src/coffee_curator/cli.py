@@ -857,7 +857,7 @@ def _run_evaluate_understanding(args: argparse.Namespace) -> int:
             else (val.status if val else "none")
         )
         print(
-            f"[{done}/{total}] {outcome.question_id}: ok "
+            f"[{done}/{total}] {outcome.question_id}: system_ok "
             f"(claims={claim_count}, completeness={comp_str}, validity={val_str})",
             flush=True,
         )

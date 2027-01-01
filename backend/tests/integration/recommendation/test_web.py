@@ -32,6 +32,7 @@ def test_api_card_detail_snapshot_and_retry(
     hub = FakeHub(
         response(claim("drinking_context", "블랙")),
         draft(),
+        {**GUIDE, "paragraphs": ["", "  "]},
         GUIDE,
         response(claim("drinking_context", "블랙")),
         "bad response",
@@ -60,9 +61,11 @@ def test_api_card_detail_snapshot_and_retry(
             client.post("/api/products/unknown/commentary", json=body).status_code
             == 404
         )
+        invalid = client.post(url, json=body)
+        assert invalid.status_code == 503 and "run_id" in invalid.json()["detail"]
         assert not client.post(url, json=body).json()["cached"]
         assert client.post(url, json=body).json()["cached"]
-        assert len(hub.calls) == 3
+        assert len(hub.calls) == 4
         failed = client.post(path, json={"query": "블랙"})
         assert failed.status_code == 503 and "run_id" in failed.json()["detail"]
         assert "bad response" not in failed.text

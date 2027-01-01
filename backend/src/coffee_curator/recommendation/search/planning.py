@@ -1,5 +1,6 @@
 """Compile structured claims. Only the interpreter reads the request for intent."""
 
+import re
 from dataclasses import asdict, dataclass, field
 from typing import Literal
 
@@ -80,32 +81,30 @@ def resolve(name: str, catalog: Catalog) -> Bean | None:
     return bean
 
 
-def _resolve(name: str, catalog: Catalog) -> tuple[Bean | None, str]:
+def _resolve(
+    name: str, catalog: Catalog, roasters: tuple[str, ...] = ()
+) -> tuple[Bean | None, str]:
     target = compact(name)
     if len(target) < 2:
         return None, "reference_name_too_short"
-    matches: dict[int, list[Bean]] = {}
+    matches = []
     for b in catalog.values():
-        aliases = {
-            compact(s)
-            for s in (
-                b.product.name,
-                b.english,
-                b.sale_name,
-                b.product.roastery.name + b.product.name,
-            )
-        }
-        aliases.discard("")
-        if target in aliases:
-            matches.setdefault(1, []).append(b)
-        elif any(target in v or (len(v) > 2 and v in target) for v in aliases):
-            matches.setdefault(2, []).append(b)
+        sellers = b.roaster_aliases
+        if any(compact(roaster) not in sellers for roaster in roasters):
+            continue
+        # A catalogue number may prefix the title. Keep the entire product name.
+        title = re.sub(r"^#\d+\s+", "", b.product.name)
+        names = {compact(s) for s in (b.product.name, title, b.english, b.sale_name)}
+        names.discard("")
+        if target in names or any(
+            target == seller + product for seller in sellers for product in names
+        ):
+            matches.append(b)
     if not matches:
         return None, "reference_not_found"
-    best = matches[min(matches)]
-    if len(best) > 1:
+    if len(matches) > 1:
         return None, "ambiguous_reference"
-    return best[0], ""
+    return matches[0], ""
 
 
 def _usable_conditions(c: Conditions, usage: ClaimUsage) -> Conditions:
@@ -302,8 +301,15 @@ def plan(understanding: RequestUnderstanding, catalog: Catalog) -> SearchRequest
     if len(targets) > 1:
         questions.append("비교할 기준 원두를 한 가지로 지정해 주세요.")
     target = targets[0] if len(targets) == 1 else None
+    roasters = tuple(
+        claim.conditions.roaster
+        for claim, _ in searchable
+        if claim.aspect == "reference" and claim.reference and claim.conditions.roaster
+    )
     ref, issue = (
-        _resolve(target.name, catalog) if target else (None, "multiple_references")
+        _resolve(target.name, catalog, roasters)
+        if target
+        else (None, "multiple_references")
     )
     queries = []
     for claim, usage in searchable:

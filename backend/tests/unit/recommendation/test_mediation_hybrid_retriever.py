@@ -80,22 +80,32 @@ def test_relative_preference_does_not_remove_eligible_beans() -> None:
 
 
 def test_index_mismatch_uses_only_verified_direct_evidence() -> None:
-    items = catalog(bean(1, story="여운"), bean(2))
+    items = catalog(
+        bean(1, story="여운"), bean(2), bean(3, story="꽃", body=5), bean(4, story="꽃")
+    )
     hub = FakeHub()
     hub.pipeline(items)
     hub.rows[0] = replace(hub.rows[0], snapshot_id="different")
-    req = plan(parsed("초콜릿", claim(signals={"keywords": ["초콜릿"]})), items)
-    found = search(req, SearchConfig(limit=1), items, hub, hub, Trace())
-    assert found.degraded and found.selected == ["11:2"]
-    with pytest.raises(RecommendationError):
-        search(
-            plan(parsed("어울리는 향", claim(signals={"experience": "풍미"})), items),
-            SearchConfig(limit=1),
-            items,
-            hub,
-            hub,
-            Trace(),
-        )
+    req = plan(
+        parsed(
+            "초콜릿과 묵직한 맛",
+            claim(signals={"keywords": ["초콜릿"]}),
+            claim(signals={"body": "high"}),
+        ),
+        items,
+    )
+    config = SearchConfig(limit=3)
+    found = search(req, config, items, hub, hub, Trace())
+    assert found.degraded and found.selected == ["11:2", "11:3"]
+
+    no_hits = parsed(
+        "향긋한 디카페인",
+        claim(signals={"experience": "향긋한"}),
+        claim(conditions={"decaf": True}),
+        claim("avoidance", signals={"keywords": ["꽃"]}),
+    )
+    with pytest.raises(RecommendationError, match="no_verified_evidence"):
+        search(plan(no_hits, items), config, items, hub, hub, Trace())
 
 
 def test_unique_products_under_budget() -> None:

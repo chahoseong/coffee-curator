@@ -1,6 +1,7 @@
 """Generate a product-centred reading on demand. Never use the customer's query."""
 
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import Field
 
@@ -20,7 +21,9 @@ PROMPT = """한국어 커피 도슨트로서 방문자가 한 원두의 매력�
 
 class Guide(Contract):
     title: str = Field(min_length=1)
-    paragraphs: list[str] = Field(min_length=2, max_length=5)
+    paragraphs: list[Annotated[str, Field(min_length=1)]] = Field(
+        min_length=2, max_length=5
+    )
     focus: str = ""
     evidence: list[str] = Field(min_length=1)
 

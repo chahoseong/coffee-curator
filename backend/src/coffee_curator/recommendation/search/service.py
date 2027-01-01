@@ -193,7 +193,7 @@ def search(
         ranks = dense.get(q.text, {})
         hits = matches[q.claim_id]
         order = sorted(
-            (pid for pid in ids if not (q.text and degraded) or pid in hits),
+            hits if degraded else ids,
             key=lambda pid: (
                 -len(hits.get(pid, {})),
                 penalties[pid],
