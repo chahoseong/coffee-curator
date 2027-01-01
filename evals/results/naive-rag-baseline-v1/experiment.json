@@ -1,0 +1,93 @@
+{
+  "experiment": {
+    "name": "naive-rag-baseline-v1",
+    "id": "6ab277120b44e685",
+    "startTime": "2026-12-28T23:58:10.829Z",
+    "endTime": "2026-12-29T00:01:36.217Z",
+    "itemCount": 23
+  },
+  "retrieval": {
+    "git_commit": "c4a899a",
+    "dataset_name": "coffee-recommendation-v1",
+    "dataset_version": "v1",
+    "dataset_sha256": "bec1c392cb9713d5ef61e10b388270d7a1bceaa3fb1b7b41b1a2daa746fffb6f",
+    "snapshot_id": "20261224T081323Z-6d8c92a8d1ff4636a0c05e92df0545ad",
+    "top_k": 5,
+    "search_method": "cosine_vector",
+    "embedding_model": "bge-m3",
+    "chat_model": "exaone-4.0-32b",
+    "ragas_version": "0.4.4",
+    "langfuse_sdk_version": "5.3.0",
+    "total_items": 25,
+    "target_items": 23,
+    "deferred_items": 2
+  },
+  "scores": {
+    "context_recall_at_5_macro": {
+      "value": 0.29189095928226366,
+      "target_count": 23,
+      "succeeded_count": 23,
+      "generation_failed_count": 0,
+      "retrieval_failed_count": 0,
+      "deferred_count": 2,
+      "valid_count": 23
+    },
+    "context_precision_at_5_macro": {
+      "value": 0.1565217391304348,
+      "target_count": 23,
+      "succeeded_count": 23,
+      "generation_failed_count": 0,
+      "retrieval_failed_count": 0,
+      "deferred_count": 2,
+      "valid_count": 23
+    },
+    "retrieval_success_rate_at_5": {
+      "value": 0.391304347826087,
+      "target_count": 23,
+      "succeeded_count": 23,
+      "generation_failed_count": 0,
+      "retrieval_failed_count": 0,
+      "deferred_count": 2,
+      "valid_count": 23
+    }
+  },
+  "faithfulness": {
+    "20261229T012603Z-507d8b": {
+      "release": "d89309d",
+      "judge_model": "solar-open-100b",
+      "reasoning_effort": "low",
+      "ragas_version": "0.4.4",
+      "langfuse_sdk_version": "5.3.0",
+      "evaluated_at": "2026-12-29T01:26:03.361755+00:00",
+      "target_count": 23,
+      "valid_count": 21,
+      "failed_count": 2,
+      "unscoreable_count": 0,
+      "missing_input_count": 0,
+      "total_llm_calls": 42,
+      "macro": 0.5324780891109492
+    },
+    "20261229T021352Z-d22c31": {
+      "release": "d89309d",
+      "judge_model": "solar-open-100b",
+      "reasoning_effort": "low",
+      "max_tokens": 16384,
+      "ragas_version": "0.4.4",
+      "langfuse_sdk_version": "5.3.0",
+      "evaluated_at": "2026-12-29T02:13:52.220527+00:00",
+      "target_count": 23,
+      "initial_valid_count": 20,
+      "initial_failed_count": 3,
+      "retry_eligible_count": 3,
+      "retried_count": 3,
+      "retry_succeeded_count": 1,
+      "retry_failed_count": 2,
+      "valid_count": 21,
+      "failed_count": 2,
+      "unscoreable_count": 0,
+      "missing_input_count": 0,
+      "total_llm_calls": 52,
+      "macro": 0.4907289777445246
+    }
+  }
+}

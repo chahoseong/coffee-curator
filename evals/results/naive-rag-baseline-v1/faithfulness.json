@@ -1,0 +1,662 @@
+{
+  "20261229T012603Z-507d8b": {
+    "Q002": [
+      {
+        "status": "scored",
+        "statement_count": 38,
+        "verdict_count": 35,
+        "faithful_count": 11,
+        "score": 0.3142857142857143,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    ],
+    "Q003": [
+      {
+        "status": "scored",
+        "statement_count": 22,
+        "verdict_count": 22,
+        "faithful_count": 17,
+        "score": 0.7727272727272727,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      }
+    ],
+    "Q004": [
+      {
+        "status": "scored",
+        "statement_count": 24,
+        "verdict_count": 24,
+        "faithful_count": 14,
+        "score": 0.5833333333333334,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0]
+      }
+    ],
+    "Q005": [
+      {
+        "status": "scored",
+        "statement_count": 22,
+        "verdict_count": 22,
+        "faithful_count": 6,
+        "score": 0.2727272727272727,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]
+      }
+    ],
+    "Q006": [
+      {
+        "status": "scored",
+        "statement_count": 15,
+        "verdict_count": 15,
+        "faithful_count": 15,
+        "score": 1,
+        "llm_calls": 2,
+        "verdicts": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      }
+    ],
+    "Q007": [
+      {
+        "status": "scored",
+        "statement_count": 11,
+        "verdict_count": 11,
+        "faithful_count": 8,
+        "score": 0.7272727272727273,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0]
+      }
+    ],
+    "Q008": [
+      {
+        "status": "scored",
+        "statement_count": 30,
+        "verdict_count": 30,
+        "faithful_count": 8,
+        "score": 0.26666666666666666,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0]
+      }
+    ],
+    "Q009": [
+      {
+        "status": "scored",
+        "statement_count": 30,
+        "verdict_count": 30,
+        "faithful_count": 8,
+        "score": 0.26666666666666666,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    ],
+    "Q010": [
+      {
+        "status": "failed",
+        "stage": "judge_llm",
+        "reason": "truncated_completion",
+        "llm_calls": 0
+      }
+    ],
+    "Q011": [
+      {
+        "status": "scored",
+        "statement_count": 25,
+        "verdict_count": 25,
+        "faithful_count": 14,
+        "score": 0.56,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 0]
+      }
+    ],
+    "Q012": [
+      {
+        "status": "scored",
+        "statement_count": 12,
+        "verdict_count": 12,
+        "faithful_count": 5,
+        "score": 0.4166666666666667,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1, 1]
+      }
+    ],
+    "Q013": [
+      {
+        "status": "scored",
+        "statement_count": 18,
+        "verdict_count": 18,
+        "faithful_count": 18,
+        "score": 1,
+        "llm_calls": 2,
+        "verdicts": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      }
+    ],
+    "Q014": [
+      {
+        "status": "scored",
+        "statement_count": 37,
+        "verdict_count": 36,
+        "faithful_count": 4,
+        "score": 0.1111111111111111,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    ],
+    "Q016": [
+      {
+        "status": "scored",
+        "statement_count": 17,
+        "verdict_count": 17,
+        "faithful_count": 7,
+        "score": 0.4117647058823529,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0]
+      }
+    ],
+    "Q017": [
+      {
+        "status": "failed",
+        "stage": "judge_parse",
+        "reason": "invalid_structured_output",
+        "llm_calls": 0
+      }
+    ],
+    "Q018": [
+      {
+        "status": "scored",
+        "statement_count": 29,
+        "verdict_count": 29,
+        "faithful_count": 23,
+        "score": 0.7931034482758621,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      }
+    ],
+    "Q019": [
+      {
+        "status": "scored",
+        "statement_count": 15,
+        "verdict_count": 15,
+        "faithful_count": 4,
+        "score": 0.26666666666666666,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1]
+      }
+    ],
+    "Q020": [
+      {
+        "status": "scored",
+        "statement_count": 25,
+        "verdict_count": 25,
+        "faithful_count": 20,
+        "score": 0.8,
+        "llm_calls": 2,
+        "verdicts": [1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]
+      }
+    ],
+    "Q021": [
+      {
+        "status": "scored",
+        "statement_count": 30,
+        "verdict_count": 30,
+        "faithful_count": 28,
+        "score": 0.9333333333333333,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+      }
+    ],
+    "Q022": [
+      {
+        "status": "scored",
+        "statement_count": 23,
+        "verdict_count": 23,
+        "faithful_count": 0,
+        "score": 0,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+      }
+    ],
+    "Q023": [
+      {
+        "status": "scored",
+        "statement_count": 30,
+        "verdict_count": 30,
+        "faithful_count": 17,
+        "score": 0.5666666666666667,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1]
+      }
+    ],
+    "Q024": [
+      {
+        "status": "scored",
+        "statement_count": 14,
+        "verdict_count": 14,
+        "faithful_count": 9,
+        "score": 0.6428571428571429,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 0]
+      }
+    ],
+    "Q025": [
+      {
+        "status": "scored",
+        "statement_count": 21,
+        "verdict_count": 21,
+        "faithful_count": 10,
+        "score": 0.47619047619047616,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]
+      }
+    ]
+  },
+  "20261229T021352Z-d22c31": {
+    "Q002": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 26,
+        "verdict_count": 26,
+        "faithful_count": 13,
+        "score": 0.5,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+      }
+    ],
+    "Q003": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 24,
+        "verdict_count": 24,
+        "faithful_count": 6,
+        "score": 0.25,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 2, 8, 9, 10, 11, 12, 2, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 2, 8, 9, 10, 11, 12, 2, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+      }
+    ],
+    "Q004": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 15,
+        "verdict_count": 15,
+        "faithful_count": 6,
+        "score": 0.4,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+      }
+    ],
+    "Q005": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 22,
+        "verdict_count": 22,
+        "faithful_count": 8,
+        "score": 0.36363636363636365,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 0, 1, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+      }
+    ],
+    "Q006": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 15,
+        "verdict_count": 15,
+        "faithful_count": 14,
+        "score": 0.9333333333333333,
+        "llm_calls": 2,
+        "verdicts": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+      }
+    ],
+    "Q007": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 11,
+        "verdict_count": 11,
+        "faithful_count": 11,
+        "score": 1,
+        "llm_calls": 2,
+        "verdicts": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+      }
+    ],
+    "Q008": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 26,
+        "verdict_count": 26,
+        "faithful_count": 11,
+        "score": 0.4230769230769231,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+      }
+    ],
+    "Q009": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 28,
+        "verdict_count": 28,
+        "faithful_count": 11,
+        "score": 0.39285714285714285,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28]
+      }
+    ],
+    "Q010": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "failed",
+        "stage": "judge_validate",
+        "reason": "statement_verdict_mismatch",
+        "extracted_statement_count": 25,
+        "verdict_count": 25,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 26, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+        "missing_statements": {
+          "13": "산토네그로는 바디감이 2/5로 올드네이버보다 가볍습니다."
+        },
+        "unexpected_statements": {
+          "26": "산토네그로의 바디감이 2/5로 올드네이버보다 가볍습니다."
+        }
+      },
+      {
+        "attempt": 2,
+        "is_retry": true,
+        "status": "scored",
+        "extracted_statement_count": 25,
+        "verdict_count": 25,
+        "faithful_count": 17,
+        "score": 0.68,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 1, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
+      }
+    ],
+    "Q011": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 27,
+        "verdict_count": 27,
+        "faithful_count": 15,
+        "score": 0.5555555555555556,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
+      }
+    ],
+    "Q012": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 11,
+        "verdict_count": 11,
+        "faithful_count": 9,
+        "score": 0.8181818181818182,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+      }
+    ],
+    "Q013": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 15,
+        "verdict_count": 15,
+        "faithful_count": 10,
+        "score": 0.6666666666666666,
+        "llm_calls": 2,
+        "verdicts": [1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+      }
+    ],
+    "Q014": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "failed",
+        "stage": "judge_validate",
+        "reason": "statement_verdict_mismatch",
+        "extracted_statement_count": 48,
+        "verdict_count": 48,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 49, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48],
+        "missing_statements": {
+          "23": "클라리멘토 디카페인은 산미가 낮아 진하면서도 깔끔한 프로필을 가집니다."
+        },
+        "unexpected_statements": {
+          "49": "클라리멘토 디카페인의 산미가 낮아 진하면서도 깔끔한 프로필을 가집니다."
+        }
+      },
+      {
+        "attempt": 2,
+        "is_retry": true,
+        "status": "failed",
+        "stage": "judge_validate",
+        "reason": "statement_verdict_mismatch",
+        "extracted_statement_count": 48,
+        "verdict_count": 48,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 49, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48],
+        "missing_statements": {
+          "23": "클라리멘토 디카페인은 산미가 낮아 진하면서도 깔끔한 프로필을 가집니다."
+        },
+        "unexpected_statements": {
+          "49": "클라리멘토 디카페인의 산미가 낮아 진하면서도 깔끔한 프로필을 가집니다."
+        }
+      }
+    ],
+    "Q016": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 17,
+        "verdict_count": 17,
+        "faithful_count": 5,
+        "score": 0.29411764705882354,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+      }
+    ],
+    "Q017": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "failed",
+        "stage": "judge_validate",
+        "reason": "missing_verdicts",
+        "extracted_statement_count": 29,
+        "verdict_count": 27,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1, 1],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+        "verdict_ids": [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 27, 28, 29],
+        "missing_statements": {
+          "5": "애너로빅/내추럴 프로세싱",
+          "21": "카라멜로의 로스팅은 Medium Light입니다."
+        }
+      },
+      {
+        "attempt": 2,
+        "is_retry": true,
+        "status": "failed",
+        "stage": "judge_validate",
+        "reason": "missing_verdicts",
+        "extracted_statement_count": 29,
+        "verdict_count": 28,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+        "verdict_ids": [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+        "missing_statements": {
+          "5": "애너로빅/내추럴 프로세싱"
+        }
+      }
+    ],
+    "Q018": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 28,
+        "verdict_count": 28,
+        "faithful_count": 19,
+        "score": 0.6785714285714286,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 6, 16, 17, 8, 18, 19, 20, 21, 22, 23, 24, 25, 26],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 6, 16, 17, 8, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+      }
+    ],
+    "Q019": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 14,
+        "verdict_count": 14,
+        "faithful_count": 4,
+        "score": 0.2857142857142857,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+      }
+    ],
+    "Q020": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 25,
+        "verdict_count": 25,
+        "faithful_count": 20,
+        "score": 0.8,
+        "llm_calls": 2,
+        "verdicts": [1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
+      }
+    ],
+    "Q021": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 18,
+        "verdict_count": 18,
+        "faithful_count": 8,
+        "score": 0.4444444444444444,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+      }
+    ],
+    "Q022": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 23,
+        "verdict_count": 23,
+        "faithful_count": 12,
+        "score": 0.5217391304347826,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+      }
+    ],
+    "Q023": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 29,
+        "verdict_count": 29,
+        "faithful_count": 5,
+        "score": 0.1724137931034483,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+      }
+    ],
+    "Q024": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 8,
+        "verdict_count": 8,
+        "faithful_count": 1,
+        "score": 0.125,
+        "llm_calls": 2,
+        "verdicts": [0, 1, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8]
+      }
+    ],
+    "Q025": [
+      {
+        "attempt": 1,
+        "is_retry": false,
+        "status": "scored",
+        "extracted_statement_count": 21,
+        "verdict_count": 21,
+        "faithful_count": 0,
+        "score": 0,
+        "llm_calls": 2,
+        "verdicts": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "extracted_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 7, 15, 16, 17, 18, 19, 20],
+        "verdict_ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 7, 15, 16, 17, 18, 19, 20]
+      }
+    ]
+  }
+}

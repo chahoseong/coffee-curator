@@ -2,6 +2,8 @@
 
 마시고 싶은 커피를 일상어로 설명하면, 언스페셜티의 원천 큐레이션과 실제 판매 옵션을 바탕으로 원두를 추천합니다. 추천에서 원두의 차이를 비교하고, 상세 화면에서 도슨트 해설과 원문을 읽고, 상품명과 용량을 복사해 판매처에서 찾을 수 있습니다.
 
+[초기 RAG 구현과 원두 검색 품질 평가](docs/development/naive-rag-retrieval.md) · [LLM 기반 답변 근거성 평가의 신뢰성 검증](docs/development/faithfulness.md) · [실험 결과 재계산](evals/results/naive-rag-baseline-v1/README.md)
+
 ## 로컬에서 시작하기
 
 저장소 루트에서 PowerShell을 엽니다. 이 작업 공간에는 `.env`, 원본 스냅샷과 데이터베이스가 준비돼 있습니다. Docker가 실행 중이어야 하고 Open AI Service Hub에 연결할 수 있어야 합니다. 이미 서버가 떠 있으면 [Coffee Curator 열기](http://127.0.0.1:8017/)로 바로 시작하세요.
